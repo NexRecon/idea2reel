@@ -118,3 +118,38 @@ Full renders 1080x1920: ALL CHECKS PASS for all three; compare PASS.
 | water-bottle | 33.10 s | -14.1 / -1.6 | 97.1% | 66/66, mean 0.024 s |
 | photo-stories | 31.00 s | -14.1 / -1.6 | 96.5% | 55/55, mean 0.019 s |
 | study-planner | 34.00 s | -14.1 / -1.5 | 90.0% | 36/36, mean 0.031 s |
+
+Fresh copy (README only): `git clone` into an empty folder, `npm run setup` OK in 1m57s (fonts, voice models,
+Whisper venv, skill present); `npm run reel -- ideas/photo-stories.json --draft` rendered on the GPU (930 frames in
+29 s) and passed every check except format (draft is 540x960 by design). Full-size render in the fresh copy not run.
+
+## Status after round 5
+Rounds done: 5 of 25. Technical checks: all pass on all three full renders. compare: PASS.
+
+Design scores (target >= 8 each; none reached yet):
+| item | score |
+|---|---|
+| 3D quality | 6 |
+| Motion | 6 |
+| Transitions | 7 |
+| Composition | 7 |
+| Hero fits idea | 7 |
+| Captions/typography | 7 |
+| Sound placement | 5 (judged by loudness and event times only; I cannot hear) |
+
+Open problems:
+- Floors and backgrounds are plain; no texture or depth cues.
+- Reveal hold and prompt ending are static.
+- Incoming wireframe shot starts on a dim room before the hero appears.
+- Assemble card is blank for ~0.4 s before pieces arrive.
+- Photo hero's print face reads as blank cream from some angles.
+- Inter "w" renders heavier in flat 3D text (overlapping contours in the variable font).
+- Whisper misses the product names (Aquin, Memoa, وقتي); Arabic voice mispronounces some words.
+- Arabic voice model (piper kareem) dataset licence is "see URL"; needs checking before commercial use.
+- Sound placement unverified by ear.
+
+Next steps (round 6+):
+1. Sound: list music/SFX event times against visual landings and cuts; fix any offset > 1 frame.
+2. 3D quality: richer floors (subtle grid/gradient/reflection), background depth.
+3. Motion: slow push or hero turn in the reveal hold and prompt ending.
+4. Then: wireframe incoming shot, assemble blank start, photo print face, the "w" glyph.
