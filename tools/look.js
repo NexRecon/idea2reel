@@ -26,6 +26,7 @@ function sheet(list, prefix, cols) {
   const per = cols * 2;
   for (let k = 0; k * per < list.length; k++) {
     const files = list.slice(k * per, (k + 1) * per).map((_, i) => path.join(dir, `${prefix}${String(k * per + i).padStart(3, '0')}.jpg`));
+    if (files.length === 1) files.push(files[0]);
     execFileSync('ffmpeg', ['-v', 'error', '-y', ...files.flatMap((f) => ['-i', f]), '-filter_complex',
       `${files.map((_, i) => `[${i}]`).join('')}xstack=inputs=${files.length}:layout=${files.map((_, i) => `${(i % cols) * 270}_${Math.floor(i / cols) * 480}`).join('|')}:fill=gray`,
       path.join(dir, `sheet-${prefix}${k}.jpg`)]);

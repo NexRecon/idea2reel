@@ -63,7 +63,7 @@ async function render(opts) {
   const cdp = await page.context().newCDPSession(page);
   const grab = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 94, optimizeForSpeed: true })).data, 'base64');
 
-  const report = { gpu: setup.gpu, mode, events: setup.events, frames, boxes: [], errors };
+  const report = { W, H, gpu: setup.gpu, mode, events: setup.events, frames, boxes: [], errors };
   const t0 = Date.now();
   if (opts.stills) {
     fs.mkdirSync(opts.stillDir, { recursive: true });
@@ -86,6 +86,7 @@ async function render(opts) {
     await done;
     process.stdout.write('\n');
   }
+  report.captionDir = await page.evaluate(() => document.getElementById('capline').dir);
   report.seconds = (Date.now() - t0) / 1000;
   await browser.close();
   srv.close();

@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { SVGLoader } from 'three/addons/loaders/SVGLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 
 export { THREE, RoundedBoxGeometry };
 
@@ -116,20 +119,26 @@ export function buildHero(heroSpec, palette) {
   return wrap;
 }
 
-// glowing wire version of any object (edges of every mesh)
-export function wireOf(obj, color, intensity = 3) {
+// glowing wire version of any object: fat screen-space lines along every mesh edge.
+// The group's userData.reveal(k) draws the first k (0..1) of the segments.
+export function wireOf(obj, color, intensity = 3, widthPx = 2.5, res = [1080, 1920]) {
   const g = new THREE.Group();
-  const mat = new THREE.LineBasicMaterial({ color: col(color).multiplyScalar(intensity), transparent: true, toneMapped: false });
+  const mat = new LineMaterial({ color: col(color).multiplyScalar(intensity), linewidth: widthPx, transparent: true, toneMapped: false, worldUnits: false });
+  mat.resolution.set(res[0], res[1]);
   obj.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert();
+  const lines = [];
   obj.traverse((m) => {
     if (!m.isMesh) return;
-    const e = new THREE.EdgesGeometry(m.geometry, 12);
-    const l = new THREE.LineSegments(e, mat);
-    l.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
-    g.add(l);
+    const e = new THREE.EdgesGeometry(m.geometry, 10);
+    e.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, m.matrixWorld));
+    const lg = new LineSegmentsGeometry().fromEdgesGeometry(e);
+    const l = new LineSegments2(lg, mat);
+    l.userData.n = lg.instanceCount;
+    g.add(l); lines.push(l);
   });
   g.userData.mat = mat;
+  g.userData.reveal = (k) => lines.forEach((l, i) => { l.geometry.instanceCount = Math.floor(l.userData.n * clamp(k * 1.3 - i * 0.05)); });
   return g;
 }
 

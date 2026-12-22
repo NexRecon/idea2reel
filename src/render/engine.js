@@ -200,7 +200,8 @@ window.frame = async (fi) => {
     if (vis.length) boxes.push({ kind: 'caption', line: li, rect: rectOf(document.getElementById('capline')), visibleWords: vis.length });
   }
   boxes.push({ kind: 'hud', rect: rectOf(document.getElementById('hl')) }, { kind: 'hud', rect: rectOf(document.getElementById('hr')) });
-  for (const tx of sb.texts ? sb.texts(T) : []) {
+  // text is only 'held' (and checked) when the camera is not whipping
+  for (const tx of sb.texts && !nearCut ? sb.texts(T) : []) {
     const box = new THREE.Box3().setFromObject(tx.obj);
     if (box.isEmpty()) continue;
     const pts = [];

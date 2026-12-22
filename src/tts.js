@@ -54,10 +54,13 @@ function synth(lang, text, opts) {
 
 // Relative spoken length of one word, from its letters (diacritics count as short vowels).
 function weight(w, lang) {
-  let x = 0.6;
+  let x = 0.6, prevV = false;
   for (const c of w) {
-    if (/[aeiouy]/i.test(c)) x += 1.0;
-    else if (/[a-z0-9]/i.test(c)) x += 0.65;
+    const v = /[aeiouy]/i.test(c);
+    if (v) x += prevV ? 0.35 : 1.0; // a vowel group is one sound
+    prevV = v;
+    if (v) continue;
+    if (/[a-z0-9]/i.test(c)) x += 0.65;
     else if (/[\u064B-\u0650\u0652]/.test(c)) x += 0.55; // tanwin + short vowels, sukun
     else if (c === '\u0651') x += 0.7; // shadda: doubled consonant
     else if (/[اويىآ]/.test(c)) x += 1.1;

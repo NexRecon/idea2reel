@@ -1,18 +1,21 @@
 {
-  "name": "montage",
+  "name": "idea2reel",
   "version": "1.0.0",
-  "description": "",
-  "main": "index.js",
+  "description": "One sentence in, a finished 3D vertical reel out.",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "setup": "bash scripts/setup.sh",
+    "reel": "node src/cli.js",
+    "check": "node tools/check.js",
+    "look": "node tools/look.js",
+    "test": "node src/text.js"
   },
-  "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "MIT",
   "dependencies": {
     "harfbuzzjs": "1.6.4",
     "playwright-core": "1.66.1",
     "sherpa-onnx-node": "1.13.8",
     "three": "0.188.0"
-  }
+  },
+  "private": true
 }

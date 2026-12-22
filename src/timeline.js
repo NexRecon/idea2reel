@@ -2,7 +2,10 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { voiceLine } = require('./tts');
+const { voiceLine, writeWav } = require('./tts');
+const { execFileSync } = require('child_process');
+// cache key includes the voice/aligner code, so changing it re-times every line
+const TTS_VERSION = crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, 'tts.js')) + fs.readFileSync(__filename) + fs.readFileSync(path.join(__dirname, '..', 'tools', 'asr.py'))).digest('hex').slice(0, 8);
 
 const FIRST = 0.9;      // hero on screen before the first word
 const LINE_GAP = 0.2;   // between lines of one beat
@@ -18,9 +21,51 @@ function parseLine(line) {
   return { words, say };
 }
 
-async function voiced(lang, line, opts, cacheDir) {
+const norm = (w) => w.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+
+// Refine word onsets of freshly synthesized lines with Whisper word timestamps on the clean voice
+// (one batched call). Unmatched words, or Whisper times far from the estimate, keep the estimate.
+function refineWithWhisper(items, lang, cacheDir) {
+  const py = path.join(__dirname, '..', '.venv', 'bin', 'python');
+  if (!items.length || !fs.existsSync(py) || process.env.REEL_NO_WHISPER_ALIGN) return;
+  const PAD = 0.3, list = [];
+  items.forEach((it, i) => {
+    const pad = new Float32Array(Math.round(it.sr * PAD));
+    const buf = new Float32Array(pad.length * 2 + it.samples.length); buf.set(it.samples, pad.length);
+    const f = path.join(cacheDir, `align-${i}.wav`); writeWav(f, buf, it.sr);
+    list.push({ file: f, text: it.say });
+  });
+  const lf = path.join(cacheDir, 'align.json');
+  fs.writeFileSync(lf, JSON.stringify(list));
+  let res;
+  try { res = JSON.parse(execFileSync(py, [path.join(__dirname, '..', 'tools', 'asr.py'), '--batch', lf, lang], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1 << 26 })); }
+  catch (e) { console.warn('      whisper alignment skipped:', e.message.split('\n')[0]); return; }
+  items.forEach((it, i) => {
+    const a = res[i];
+    // energy envelope of the line (10 ms) to push starts that fall in silence forward
+    const hop = Math.round(it.sr * 0.01), env = [];
+    for (let k = 0; k + hop <= it.samples.length; k += hop) { let m = 0; for (let j = k; j < k + hop; j++) m = Math.max(m, Math.abs(it.samples[j])); env.push(m); }
+    const th = Math.max(...env) * 0.06;
+    let j = 0;
+    it.words.forEach((w, k) => {
+      if (k === 0) return;
+      const q = a.findIndex((x, n) => n >= j && norm(x.w) === norm(w.text));
+      if (q < 0) return;
+      j = q + 1;
+      let f0 = Math.max(0, Math.round((a[q].s - PAD) * 100)); const f1 = Math.round((a[q].e - PAD) * 100);
+      let run = 0, onset = f0;
+      for (let f = f0; f <= f1 && f < env.length; f++) { if (env[f] < th) run++; else { if (run >= 12 || (run > 0 && run === f - f0)) onset = f; run = 0; } }
+      const t = onset / 100;
+      if (Math.abs(t - it.onsets[k]) < 0.45) it.onsets[k] = +t.toFixed(3);
+    });
+    for (let k = 1; k < it.onsets.length; k++) it.onsets[k] = Math.max(it.onsets[k], it.onsets[k - 1] + 0.05);
+    it.aligned = 'whisper';
+  });
+}
+
+async function voiced(lang, line, opts, cacheDir, fresh) {
   const p = parseLine(line);
-  const key = crypto.createHash('sha1').update(JSON.stringify([lang, opts.voice, opts.speed, p.say, process.env.ELEVENLABS_API_KEY ? 'el' : 'sherpa', 3])).digest('hex').slice(0, 16);
+  const key = crypto.createHash('sha1').update(JSON.stringify([lang, opts.voice, opts.speed, p.say, process.env.ELEVENLABS_API_KEY ? 'el' : 'sherpa', TTS_VERSION])).digest('hex').slice(0, 16);
   const f = path.join(cacheDir, `tts-${key}.json`);
   if (fs.existsSync(f)) {
     const c = JSON.parse(fs.readFileSync(f));
@@ -28,8 +73,14 @@ async function voiced(lang, line, opts, cacheDir) {
   }
   const r = await voiceLine(lang, { say: p.say, words: p.words.map((w) => w.text) }, opts);
   const samples = Float32Array.from(r.samples);
-  fs.writeFileSync(f, JSON.stringify({ sr: r.sr, dur: r.dur, onsets: r.onsets, samples: Buffer.from(samples.buffer).toString('base64') }));
-  return { ...p, sr: r.sr, dur: r.dur, onsets: r.onsets, samples };
+  const it = { ...p, sr: r.sr, dur: r.dur, onsets: r.onsets, samples, cacheFile: f };
+  if (!process.env.ELEVENLABS_API_KEY) fresh.push(it);
+  else saveVoiced(it);
+  return it;
+}
+
+function saveVoiced(it) {
+  fs.writeFileSync(it.cacheFile, JSON.stringify({ sr: it.sr, dur: it.dur, onsets: it.onsets, aligned: it.aligned, samples: Buffer.from(it.samples.buffer).toString('base64') }));
 }
 
 function layout(spec, vlines, extraPerBeat = 0) {
@@ -62,7 +113,10 @@ async function buildTimeline(spec, cacheDir, opts = {}) {
   let speed = spec.speed || 1.0, tl, vlines;
   for (let tries = 0; tries < 4; tries++) {
     vlines = [];
-    for (const b of spec.beats) for (const l of b.lines) vlines.push(await voiced(lang, l, { voice: spec.voice, speed }, cacheDir));
+    const fresh = [];
+    for (const b of spec.beats) for (const l of b.lines) vlines.push(await voiced(lang, l, { voice: spec.voice, speed }, cacheDir, fresh));
+    refineWithWhisper(fresh, lang, cacheDir);
+    fresh.forEach(saveVoiced);
     tl = layout(spec, vlines);
     if (tl.duration <= 44) break;
     speed *= tl.duration / 43; // too long: speak faster

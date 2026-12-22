@@ -22,3 +22,29 @@ Captions small white bold sans, key word italic serif; HUD mono top-left "Opus 5
 ## Round 0 (pipeline)
 - 5 s prototype (voice + 2 scenes + captions + music) works; then all 12 scenes in a first rough pass.
 - Stills of the 33 s water-bottle draft: whole chain works on GPU.
+
+## Round 1 — water bottle ("Aquin"), first full-quality render
+Technical (npm run check, 1080x1920): ALL PASS — format ok (33.3 s), 0 black/frozen/flat frames, 0 console errors,
+-14.1 LUFS / -1.5 dBTP, speech 97.1%, captions 66/66 within 0.15 s (mean 0.023 s), safe area 0 frames, arabic n/a.
+Render 137 s on GPU (0.14 s/frame).
+
+What was wrong during the round and what changed:
+- Caption sync: letter-weight aligner had ±0.15 s spread (5 outliers) -> per-line Whisper word alignment on the clean
+  voice (no text prompt: prompting made timestamps worse), silence-aware; checker refines Whisper starts that fall in
+  silence. TTS cache key now hashes the voice/alignment code.
+- Black runs at wireframe start / dark whips -> backdrop glows, wire drawn from frame 1.
+- Fall scene: words piled over captions -> lines now stack on each other, hero lands on top.
+- Wireframe invisible (1 px lines) -> fat screen-space lines (LineSegments2).
+- Timeline pills off-screen, reveal title over captions, prompt debris jumble -> recomposed / removed.
+
+Design scores (0-10, vs reference frames):
+| item | score | evidence |
+|---|---|---|
+| 3D quality | 5 | glossy pieces exist but colours read dull/grey (cream title looks grey-brown), weak speculars |
+| Motion | 6 | heavy landings + whip blur work; several holds are static (prompt end, wireframe middle) |
+| Transitions | 5 | every cut is a blurred whip, but no object-to-object morphs; some whips pass through empty colour |
+| Composition | 6 | most scenes fill 9:16 now; hook and reveal leave the lower 35% empty |
+| Hero fits idea | 6 | bottle with glowing ring is clear, but plain; drives most scenes |
+| Captions/typography | 7 | bold sans + italic serif key word match the reference; timeline pills crowd the caption |
+| Sound placement | 5 | events exist for every landing/whip (not heard; needs your ears) |
+Next: (1) tone mapping / materials, (2) fill lower thirds (reflective floors), (3) pill vs caption spacing.
