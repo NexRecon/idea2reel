@@ -46,7 +46,8 @@ export function material(kind, color, extra = {}) {
     case 'satin': return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.45, metalness: 0, clearcoat: 0.4, clearcoatRoughness: 0.3, ...extra });
     case 'matte': return new THREE.MeshStandardMaterial({ color: c, roughness: 0.75, metalness: 0, ...extra });
     case 'metal': return new THREE.MeshStandardMaterial({ color: c, roughness: 0.2, metalness: 1, ...extra });
-    case 'glass': return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.04, metalness: 0, transmission: 1, thickness: 0.6, ior: 1.45, clearcoat: 1, attenuationColor: c, attenuationDistance: 2.5, ...extra });
+    // no transmission pass (it rendered black with instancing/sub-frames): reflective see-through shell instead
+    case 'glass': return new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.03, metalness: 0, transparent: true, opacity: 0.28, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2, specularIntensity: 1, depthWrite: false, side: THREE.DoubleSide, ...extra });
     case 'glow': return new THREE.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: extra.intensity ?? 4, roughness: 0.4, toneMapped: true });
     default: return new THREE.MeshStandardMaterial({ color: c, roughness: 0.5 });
   }

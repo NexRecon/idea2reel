@@ -7,7 +7,8 @@
     "reel": "node src/cli.js",
     "check": "node tools/check.js",
     "look": "node tools/look.js",
-    "test": "node src/text.js"
+    "test": "node src/text.js",
+    "compare": "node tools/compare.js"
   },
   "author": "",
   "license": "MIT",

@@ -149,4 +149,24 @@ function writeWav(file, samples, sr, channels = 1) {
   fs.writeFileSync(file, b);
 }
 
-module.exports = { align, synth, voiceLine, writeWav, speechBounds };
+// Whisper often starts a word inside the pause before it. Lines are separated by >=200 ms of silence, and a
+// word never contains a pause that long (stop closures, even geminates, stay under ~160 ms), so:
+//  - a >=180 ms silence (or one touching f0) starting in the first half of the span [f0, f1] -> word starts after it
+//  - a span that ends in silence was misplaced into the pause -> the word starts at the next voice onset
+function onsetAfterSilence(env, f0, f1, th) {
+  const half = f0 + (f1 - f0) / 2;
+  const runs = []; // [start, end) silent runs that start in the first half
+  for (let f = f0, st = -1; f <= f1 + 1 && f < env.length; f++) {
+    const quiet = f <= f1 && env[f] < th;
+    if (quiet && st < 0) st = f;
+    if (!quiet && st >= 0) { if (st <= half) runs.push([st, f]); st = -1; }
+  }
+  const long = runs.filter(([a, b]) => b - a >= 18).sort((x, y) => (y[1] - y[0]) - (x[1] - x[0]))[0];
+  const pick = long || runs.find(([a]) => a === f0);
+  if (!pick) return f0;
+  let f = pick[1];
+  if (f > f1) while (f < env.length - 1 && f < f1 + 150 && env[f] < th) f++; // span ended in silence
+  return f;
+}
+
+module.exports = { onsetAfterSilence, align, synth, voiceLine, writeWav, speechBounds };

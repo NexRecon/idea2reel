@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { voiceLine, writeWav } = require('./tts');
+const { voiceLine, writeWav, onsetAfterSilence } = require('./tts');
 const { execFileSync } = require('child_process');
 // cache key includes the voice/aligner code, so changing it re-times every line
 const TTS_VERSION = crypto.createHash('sha1').update(fs.readFileSync(path.join(__dirname, 'tts.js')) + fs.readFileSync(__filename) + fs.readFileSync(path.join(__dirname, '..', 'tools', 'asr.py'))).digest('hex').slice(0, 8);
@@ -52,10 +52,7 @@ function refineWithWhisper(items, lang, cacheDir) {
       const q = a.findIndex((x, n) => n >= j && norm(x.w) === norm(w.text));
       if (q < 0) return;
       j = q + 1;
-      let f0 = Math.max(0, Math.round((a[q].s - PAD) * 100)); const f1 = Math.round((a[q].e - PAD) * 100);
-      let run = 0, onset = f0;
-      for (let f = f0; f <= f1 && f < env.length; f++) { if (env[f] < th) run++; else { if (run >= 12 || (run > 0 && run === f - f0)) onset = f; run = 0; } }
-      const t = onset / 100;
+      const t = onsetAfterSilence(env, Math.max(0, Math.round((a[q].s - PAD) * 100)), Math.round((a[q].e - PAD) * 100), th) / 100;
       if (Math.abs(t - it.onsets[k]) < 0.45) it.onsets[k] = +t.toFixed(3);
     });
     for (let k = 1; k < it.onsets.length; k++) it.onsets[k] = Math.max(it.onsets[k], it.onsets[k - 1] + 0.05);

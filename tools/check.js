@@ -60,13 +60,8 @@ const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(work, 'voice.
 const vs = new Float32Array(raw.buffer, raw.byteOffset, raw.length / 4);
 const env = []; for (let i = 0; i + 160 <= vs.length; i += 160) { let m = 0; for (let k = i; k < i + 160; k++) m = Math.max(m, Math.abs(vs[k])); env.push(m); }
 const pk = Math.max(...env), th = pk * 0.06;
-// a word never contains a >=120 ms silence, so if one lies inside Whisper's span the word starts after it
-const onsetFrom = (t, end) => {
-  const a = Math.round(t * 100), b = Math.min(env.length - 1, Math.round(end * 100));
-  let onset = a, run = 0;
-  for (let f = a; f <= b; f++) { if (env[f] < th) run++; else { if (run >= 12 || (run > 0 && run === f - a)) onset = f; run = 0; } }
-  return onset / 100;
-};
+const { onsetAfterSilence } = require('../src/tts');
+const onsetFrom = (t, end) => onsetAfterSilence(env, Math.round(t * 100), Math.min(env.length - 1, Math.round(end * 100)), th) / 100;
 const errs = pairs.map(([i, j]) => {
   const appear = Math.ceil(script[i].t * 30 - 1e-6) / 30; // first frame that shows the word
   const spoken = onsetFrom(Math.max(0, asr[j].s), asr[j].e);

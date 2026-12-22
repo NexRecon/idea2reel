@@ -48,3 +48,48 @@ Design scores (0-10, vs reference frames):
 | Captions/typography | 7 | bold sans + italic serif key word match the reference; timeline pills crowd the caption |
 | Sound placement | 5 | events exist for every landing/whip (not heard; needs your ears) |
 Next: (1) tone mapping / materials, (2) fill lower thirds (reflective floors), (3) pill vs caption spacing.
+
+## Round 2 — colour and framing (water bottle)
+- ACES tone mapping greyed every cream/orange -> NeutralToneMapping: palette colours now read as chosen.
+- Hook/question had a hard horizon line; 3 tweaks of a mirror floor failed (hard line, upside-down title) ->
+  changed method: no mirror, dark gloss floor fogging into the background, glow placed fully above the horizon.
+- Timeline pills moved above the caption band; hook reframed closer.
+
+## Round 3 — every idea gets its own content (user clarification, added to PROMPT.md and the /reel skill)
+What was wrong: all ideas used the same 12 scenes in the same order, the same "screens" art, a card with the same
+stripes, and the Arabic script reused (translated) bottle sentences ("you'd never have to guess"). Bottle code lines
+had invented numbers (45 min, 2.5 L).
+What changed:
+- New check `npm run compare` (tools/compare.js, self-tested): fails if two ideas share any sentence or on-screen
+  string, the same hero object or ~same hero shapes, the same scene order, near-identical frames (64-bit dHash at
+  1 fps, distance <= 3), or any text seen in the reference video. Result: PASS for the 3 test ideas.
+- Specs now carry `hero.object`, `screens` (labels on all small screens), `design` (assemble card text), `items`.
+  Screens/cards are drawn from these, in the idea's language and colours, with a hero silhouette.
+- New scene `orbit` (the idea's items circle the hero in a helix) for the study planner.
+- Scene orders: bottle 12 scenes; photos 11 (wireframe early as "restore", no assemble); study 10 (orbit, no
+  multiply/wireframe/wall). Timeline camera side/height/tilt now depend on the idea's seed.
+- New scripts for photos and study planner; Arabic written natively; words the Arabic voice says badly replaced
+  (يهرب، تستيقظ، حقها، خطط، رتب -> other natural words). No numbers, prices or reviews in any script.
+- Caption timing: Whisper word starts that fall in a pause are moved to the next voice onset; one shared function
+  (`onsetAfterSilence`, self-tested) is used by both the pipeline and the checker.
+- Glass material: transmission rendered black -> clear-coated transparent shell (hourglass reads as glass).
+
+Technical (drafts 540x960; format FAIL only because of draft size):
+| idea | frames | loudness | speech | caption sync | safe area | arabic |
+|---|---|---|---|---|---|---|
+| water-bottle | pass | -14.1 / -1.6 | 97.1% | 66/66 (0.024) | 0 | n/a |
+| photo-stories | pass | -14.1 / -1.4 | 96.5% | 55/55 (0.022) | 0 | n/a |
+| study-planner | pass | -14.2 / -1.4 | 90.0% | 36/36 (0.031) | 0 | pass |
+compare: PASS.
+
+Design scores (all three drafts):
+| item | score | evidence |
+|---|---|---|
+| 3D quality | 6 | vivid glossy colours now; glass hourglass good; floors and backgrounds still plain |
+| Motion | 6 | landings and orbit work; prompt end and reveal hold are static |
+| Transitions | 5 | whips at 5.5 s / 22.5 s (photos) and 19.5 s (study) pass through empty background colour |
+| Composition | 6 | orbit/timeline fixed; fall scene in photos is washed out by fog |
+| Hero fits idea | 7 | bottle, photo print, hourglass are each clearly the idea and drive most scenes |
+| Captions/typography | 7 | Arabic joined RTL captions in Cairo/Amiri, English sans + italic serif; no overlaps |
+| Sound placement | 5 | events at every landing/whip by timestamps (cannot hear; needs ears) |
+Next: (1) transitions that never show empty background, (2) fall fog / reveal hold, (3) richer floors.

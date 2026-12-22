@@ -49,7 +49,7 @@ class Base {
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
     });
     const m = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex, color: col(color).multiplyScalar(strength), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-    m.position.set(...pos); m.renderOrder = -1;
+    m.position.set(...pos); m.renderOrder = 10; // drawn last (depth-tested) so it also glows over the distant floor
     this.scene.add(m); return m;
   }
   handheld(t, amt = 1) {
@@ -63,6 +63,8 @@ class Base {
     const hf = 2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2) * this.camera.aspect);
     return w / (frac * 2 * Math.tan(hf / 2));
   }
+  // distance at which an object of height h fills `frac` of the frame height
+  fitDistH(h, frac) { return h / (frac * 2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov) / 2)); }
   async text(str, opts = {}) {
     const ar = this.ctx.lang === 'ar';
     const shaped = await this.ctx.shape(str, { font: opts.font || (ar ? 'arabic' : 'sans'), wght: opts.wght || 800 });
@@ -74,13 +76,12 @@ class Base {
 class Hook extends Base {
   async build() {
     const p = this.pal;
-    this.bg(p.dark, 10, 30);
+    this.bg(p.dark, 7, 22);
     this.lights({ key: p.cream, keyI: 1.4, rim: p.red, rimI: 60, rimPos: [-3, 3, -3], fill: p.orange, fillI: 0.25, envI: 0.45 });
     const r2 = new THREE.PointLight(col(p.orange), 40, 20, 1.5); r2.position.set(3.5, 1, -2); this.scene.add(r2);
-    this.backdrop(p.red, [0, 2.2, -6], 14, 0.35);
+    this.backdrop(p.red, [0, 7.2, -7], 16, 0.45);
     this.h = this.hero(); this.scene.add(this.h);
-    const floor = new THREE.Mesh(new THREE.CircleGeometry(30, 64), material('gloss', mix(p.dark, '#000', 0.3), { roughness: 0.18 }));
-    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; this.scene.add(floor);
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), material('gloss', mix(p.dark, '#000', 0.2), { roughness: 0.12 })); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; this.scene.add(floor);
     this.halo = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.01, 8, 160), material('glow', p.red, { intensity: 5 }));
     this.halo.position.y = this.h.userData.height * 0.5; this.scene.add(this.halo);
     this.dust = new Dust(140, p.orange, [10, 7, 10], this.seed, 0.014, 4); this.scene.add(this.dust.mesh);
@@ -94,9 +95,9 @@ class Hook extends Base {
     this.halo.scale.setScalar(1 + 0.08 * Math.sin(lt * 3));
     this.dust.update(t);
     this.sparks.forEach((s, i) => { s.origin.set(Math.sin(i * 2.1) * 0.6, h * 0.55, Math.cos(i * 2.1) * 0.6); s.update(t - this.w(i)); });
-    const d = lerp(7.6, 6.2, easeOut(lt / this.dur));
-    this.camera.position.set(Math.sin(lt * 0.25) * 0.8, h * 0.62, d);
-    this.camera.lookAt(0, h * 0.5, 0);
+    const d = lerp(7.4, 6.3, easeOut(lt / this.dur));
+    this.camera.position.set(Math.sin(lt * 0.25) * 0.8, h * 0.7, d);
+    this.camera.lookAt(0, h * 0.4, 0);
     this.handheld(t);
   }
   events() { return this.words.slice(0, 4).map((w) => ({ t: w.t, type: 'pop', gain: 0.6 })); }
@@ -122,7 +123,8 @@ class Name extends Base {
     this.units.forEach((u, i) => { u.userData.t = this.tName + i * this.step; this.floor.sources.push({ x: u.position.x, z: 0, t0: u.userData.t, amp: 0.35 }); });
     this.floor.sources.push({ x: 0, z: -1.2, t0: this.tName - 0.15, amp: 0.6 });
     this.sparks = new Sparks(120, [p.cream, p.orange, '#ffffff'], this.seed, { spread: 0.5 }); this.scene.add(this.sparks.mesh);
-    this.dist = this.fitDist(this.title.userData.width, 0.8);
+    const tb = new THREE.Box3().setFromObject(this.title);
+    this.dist = Math.max(this.fitDist(this.title.userData.width, 0.8), this.fitDistH(tb.max.y - tb.min.y + 0.3, 0.17));
     this.heroScale = 0.9;
   }
   update(t) {
@@ -163,17 +165,24 @@ function canvasTex(w, h, draw) {
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// small "screens" showing pieces of the reel: stripes, the hero's silhouette, colour fields
-function thumbTextures(pal, n, seed) {
-  const r = rng(seed);
+// small "screens" made from the idea: its own labels (spec.screens), its colours, a silhouette of its hero
+function thumbTextures(ctx, n, seed) {
+  const pal = ctx.palette, r = rng(seed), ar = ctx.lang === 'ar';
+  const labels = ctx.spec.screens && ctx.spec.screens.length ? ctx.spec.screens : [ctx.spec.title];
+  const heroCols = ctx.spec.hero.parts.map((p) => pal[p.color] || p.color).filter((c) => /^#/.test(c));
   const cs = [pal.red, pal.orange, pal.cream, pal.blue];
-  return Array.from({ length: n }, (_, i) => canvasTex(160, 100, (g, w, h) => {
-    const a = cs[i % 4], b = cs[(i + 1 + Math.floor(r() * 3)) % 4];
-    g.fillStyle = a; g.fillRect(0, 0, w, h);
-    if (i % 3 === 0) { g.fillStyle = b; for (let k = -4; k < 12; k++) { g.save(); g.translate(k * 18, 0); g.rotate(0.4); g.fillRect(0, -20, 8, h * 2); g.restore(); } }
-    g.fillStyle = i % 2 ? pal.dark : b;
-    g.beginPath(); g.ellipse(w * (0.3 + r() * 0.4), h * 0.62, 22 + r() * 14, 30, 0, 0, Math.PI * 2); g.fill();
-    g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(10, 10, 40 + r() * 50, 7); g.fillRect(10, 22, 20 + r() * 30, 5);
+  return Array.from({ length: n }, (_, i) => canvasTex(320, 200, (g, w, h) => {
+    const bgc = cs[i % 4], fg = bgc === pal.cream ? pal.dark : '#ffffff';
+    g.fillStyle = bgc; g.fillRect(0, 0, w, h);
+    // hero silhouette: stacked rounded blocks in the hero's own colours
+    const hx = ar ? w * 0.22 : w * 0.78, hc = heroCols.length ? heroCols : [pal.dark];
+    for (let k = 0; k < 3; k++) { g.fillStyle = hc[(i + k) % hc.length]; const bw = 46 - k * 10; g.beginPath(); g.roundRect(hx - bw / 2, h * 0.78 - (k + 1) * 34, bw, 32, 10); g.fill(); }
+    g.fillStyle = fg; g.textAlign = ar ? 'right' : 'left'; g.direction = ar ? 'rtl' : 'ltr';
+    g.font = `800 ${ar ? 34 : 30}px ${ar ? 'Cairo' : 'Inter'}`;
+    const label = labels[i % labels.length];
+    const x = ar ? w - 18 : 18;
+    g.fillText(label.length > 16 ? label.slice(0, 15) + '…' : label, x, 52);
+    g.globalAlpha = 0.6; g.fillRect(ar ? w - 18 - 90 - r() * 40 : 18, 70, 90 + r() * 40, 7); g.fillRect(ar ? w - 18 - 60 : 18, 86, 60, 7); g.globalAlpha = 1;
   }));
 }
 
@@ -254,34 +263,44 @@ class Assemble extends Base {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), material('matte', p.orange)); floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; this.scene.add(floor);
     this.card = new THREE.Group(); this.scene.add(this.card);
     const W = 3.0, H = 4.6;
-    const base = roundedPanel(W, H, 0.14, 0.18, p.cream, 'satin'); this.card.add(base);
+    const base = roundedPanel(W, H, 0.14, 0.18, p.cream, 'satin'); this.card.add(base); this.base = base;
     const L = (x, y, w, h, c, d = 0.08, kind = 'gloss') => { const m = roundedPanel(w, h, d, Math.min(w, h) * 0.18, c, kind); m.userData.home = new THREE.Vector3(x, y, 0.07 + d / 2); return m; };
-    const img = L(0, 0.75, 2.6, 1.9, '#ffffff', 0.06, 'satin');
-    img.material.map = stripeTexture(p.red, p.orange, 9, 0.5); img.material.needsUpdate = true;
-    this.pieces = [
-      L(-0.55, 1.98, 1.4, 0.2, p.dark),
-      L(0.95, 1.98, 0.5, 0.2, p.red),
-      img,
-      L(-0.35, -0.5, 1.9, 0.26, p.dark),
-      L(-0.62, -0.86, 1.36, 0.18, mix(p.dark, p.cream, 0.5)),
-      L(-0.9, -1.5, 0.72, 0.62, p.blue),
-      L(0.0, -1.5, 0.72, 0.62, p.orange),
-      L(0.9, -1.5, 0.72, 0.62, p.red),
-      L(0, -2.0, 2.4, 0.06, mix(p.cream, p.dark, 0.25)),
-    ];
+    const ar = this.ctx.lang === 'ar';
+    const design = this.beat.design || this.ctx.spec.design || {};
+    const T = async (str, x, y, size, color, wght = 800) => {
+      const g = await this.text(str, { flat: true, size, wght, mat: new THREE.MeshBasicMaterial({ color: col(color) }) });
+      const s = Math.min(1, (W - 0.5) / g.userData.width); g.scale.setScalar(s);
+      const holder = new THREE.Group(); holder.add(g); holder.userData.home = new THREE.Vector3(x, y, 0.1); return holder;
+    };
+    const img = L(0, 0.55, 2.6, 1.7, '#ffffff', 0.06, 'satin');
+    img.material.map = thumbTextures(this.ctx, 1, this.seed + 9)[0]; img.material.needsUpdate = true;
+    this.pieces = [await T(design.heading || this.ctx.spec.title, 0, 1.85, 0.36, p.dark), img];
+    for (const [i, row] of (design.rows || []).slice(0, 2).entries()) this.pieces.push(await T(row, 0, -0.62 - i * 0.42, 0.2, mix(p.dark, p.cream, 0.25), 600));
+    const tiles = (design.tiles || []).slice(0, 3);
+    // labels ride on their tile / button so they always land together
+    const onPiece = async (piece, str, size, depth) => {
+      const g = await this.text(str, { flat: true, size, wght: 700, mat: new THREE.MeshBasicMaterial({ color: col('#ffffff') }) });
+      const w = piece.geometry.boundingBox ? piece.geometry.boundingBox.max.x - piece.geometry.boundingBox.min.x : 0.7;
+      g.scale.setScalar(Math.min(1, (w - 0.12) / g.userData.width)); g.position.set(0, -size * 0.35, depth / 2 + 0.01); piece.add(g);
+    };
+    for (const [i, label] of tiles.entries()) { const tile = L((i - (tiles.length - 1) / 2) * 0.9, -1.55, 0.78, 0.62, [p.blue, p.orange, p.red][i % 3]); tile.geometry.computeBoundingBox(); await onPiece(tile, label, 0.14, 0.08); this.pieces.push(tile); }
+    if (design.button) { const b = L(0, -2.1, 1.8, 0.32, p.red); b.geometry.computeBoundingBox(); await onPiece(b, design.button, 0.15, 0.08); this.pieces.push(b); }
     const r = this.r;
     this.pieces.forEach((m, i) => { this.card.add(m); m.userData.from = new THREE.Vector3((r() - 0.5) * 12, (r() - 0.2) * 10, 4 + r() * 6); m.userData.spin = new THREE.Euler((r() - 0.5) * 6, (r() - 0.5) * 6, (r() - 0.5) * 6); });
     this.card.rotation.set(-0.62, 0, 0.12); this.card.position.set(0, 2.55, 0);
     this.h = this.hero(); this.h.scale.setScalar(0.62); this.scene.add(this.h);
     // pieces arrive on the words, the rest in quick succession
     const ws = this.words.map((w) => w.t);
-    const startT = (ws[0] ?? this.t0 + 0.3) - 0.05;
+    const startT = Math.max(this.t0 + 0.4, (ws[0] ?? this.t0 + 0.4) - 0.05);
     this.pieces.forEach((m, i) => (m.userData.t = i < ws.length ? Math.max(startT + i * 0.1, ws[i] - 0.05) : startT + i * 0.16));
     this.tHero = Math.min(this.t1 - 0.7, Math.max(...this.pieces.map((m) => m.userData.t)) + 0.25);
     this.puff = new Sparks(90, [p.cream, '#ffffff', p.red], this.seed, { spread: 0.1, gravity: 2 }); this.scene.add(this.puff.mesh);
   }
   update(t) {
     const lt = t - this.t0;
+    const kb = prog(t, this.t0 + 0.02, this.t0 + 0.45);
+    this.base.scale.setScalar(Math.max(0.001, backOut(kb, 1.4)));
+    this.base.rotation.z = (1 - easeOut(kb)) * 0.6;
     for (const m of this.pieces) {
       const k = prog(t, m.userData.t, m.userData.t + 0.42);
       const e = backOut(k, 1.3);
@@ -361,7 +380,7 @@ class Timeline extends Base {
     this.bg(mix(p.dark, p.red, 0.25), 8, 30);
     this.lights({ key: '#ffe8d8', keyI: 1.8, keyPos: [2, 10, 6], rim: p.orange, rimI: 30, fill: p.red, fillI: 0.5, envI: 0.6 });
     this.track = new THREE.Group(); this.scene.add(this.track);
-    const tex = thumbTextures(p, 8, this.seed);
+    const tex = thumbTextures(this.ctx, 8, this.seed);
     const r = this.r;
     this.clips = [];
     for (let row = 0; row < 4; row++) {
@@ -382,7 +401,7 @@ class Timeline extends Base {
     const beam = new THREE.Mesh(new THREE.BoxGeometry(0.05, 4.6, 0.05), material('glow', p.cream, { intensity: 6 })); beam.position.y = 2.3; this.ph.add(beam);
     const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 6), new THREE.MeshBasicMaterial({ color: col(p.orange).multiplyScalar(1.2), transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); glow.position.set(0, 2.3, 0.02); this.ph.add(glow);
     const line = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.02, 4.4), material('glow', p.cream, { intensity: 6 })); line.position.set(0, 0.2, -1.5); this.ph.add(line);
-    this.h = this.hero(); this.h.scale.setScalar(0.62); this.h.position.set(0, 4.62, 0); this.ph.add(this.h);
+    this.h = this.hero(); this.h.scale.setScalar(0.55); this.h.position.set(0, 4.62, -0.6); this.ph.add(this.h);
     this.ph.position.set(0, 0, 0.5);
     // spoken words as pills that land on the timeline at their onsets
     this.pills = [];
@@ -414,10 +433,13 @@ class Timeline extends Base {
       pl.scale.setScalar(Math.max(0.001, backOut(Math.min(1, k / 0.3), 2.2)));
       pl.rotation.set(0, 0, (1 - Math.min(1, k / 0.3)) * 0.3);
     }
-    this.layoutPills(t);
     this.h.rotation.y = lt * 2;
-    this.camera.position.set(lerp(-1.2, -0.6, lt / this.dur), 4.0, 10.8);
-    this.camera.lookAt(0, 2.9, -1);
+    const side = this.seed % 2 ? 1 : -1, v = (this.seed % 5) / 4;
+    this.camera.position.set(side * lerp(1.6 + v, 0.9 + v, lt / this.dur), 3.4 + v * 1.4, 10.8 - v);
+    this.camera.lookAt(side * 0.3, 2.9, -1);
+    this.camera.rotateZ(side * (0.04 + v * 0.05));
+    this.cx = 0.2 * this.camera.position.x + 0.24 * side;
+    this.layoutPills(t);
     this.handheld(t);
   }
   // arrange visible pills in a centred stack of up to 3 per row, newest at the bottom right
@@ -431,10 +453,10 @@ class Timeline extends Base {
     rows.slice(0, -2).flat().forEach((p) => (p.visible = false));
     shown.forEach((rw, ri) => {
       const total = rw.reduce((a, p) => a + p.userData.w + 0.12, -0.12);
-      let x = -total / 2;
+      let x = (this.cx || 0) - total / 2;
       const ar = this.ctx.lang === 'ar';
       const ordered = ar ? [...rw].reverse() : rw;
-      ordered.forEach((p) => { p.position.x = x + p.userData.w / 2; p.position.y = 3.3 - ri * 0.72; p.position.z = 1.4; x += p.userData.w + 0.12; });
+      ordered.forEach((p) => { p.position.x = x + p.userData.w / 2; p.position.y = 3.9 - ri * 0.72; p.position.z = 1.4; x += p.userData.w + 0.12; });
     });
   }
   events() {
@@ -508,7 +530,7 @@ class Question extends Base {
     this.bg(p.dark, 6, 20);
     this.lights({ key: p.cream, keyI: 1.6, keyPos: [3, 6, 5], rim: p.red, rimI: 80, rimPos: [-2.5, 3, -2], fill: p.blue, fillI: 0.2, envI: 0.7 });
     const r2 = new THREE.PointLight(col(p.orange), 50, 15, 1.4); r2.position.set(2.5, 0.5, -1.5); this.scene.add(r2);
-    this.backdrop(p.red, [0, 1.2, -5], 12, 0.4);
+    this.backdrop(p.red, [0, 5.5, -5], 12, 0.45);
     this.h = this.hero(); this.scene.add(this.h);
     this.dust = new Dust(90, p.cream, [6, 5, 6], this.seed, 0.01, 2); this.scene.add(this.dust.mesh);
   }
@@ -530,7 +552,7 @@ class Wall extends Base {
     const p = this.pal;
     this.bg(p.dark, 10, 40);
     this.lights({ key: '#ffffff', keyI: 0.6, rim: p.orange, rimI: 10, fill: '#ffffff', fillI: 0.3, envI: 0.3 });
-    const tex = thumbTextures(p, 12, this.seed);
+    const tex = thumbTextures(this.ctx, 12, this.seed);
     const r = this.r;
     const N = this.ctx.draft ? 300 : 420;
     this.screens = [];
@@ -586,15 +608,17 @@ class Wall extends Base {
 class Reveal extends Base {
   async build() {
     const p = this.pal;
-    this.bg(mix(p.dark, '#000', 0.4), 8, 30);
-    this.lights({ key: '#fff6ea', keyI: 2.2, keyPos: [2, 6, 8], rim: p.orange, rimI: 50, rimPos: [-3, 4, -3], fill: p.blue, fillI: 0.3, envI: 0.8 });
+    this.bg(mix(p.dark, '#000', 0.4), 16, 45);
+    this.lights({ key: '#fff6ea', keyI: 2.6, keyPos: [2, 6, 8], rim: p.orange, rimI: 50, rimPos: [-3, 4, -3], fill: p.blue, fillI: 0.3, envI: 0.8 });
     this.backdrop(p.orange, [0, 1.2, -7], 18, 0.32);
     this.title = await this.text(this.ctx.spec.title, { size: 1.0, color: p.cream, side: mix(p.cream, p.orange, 0.5), unit: 'word' });
     this.scene.add(this.title);
     this.h = this.hero(); this.h.scale.setScalar(0.8); this.scene.add(this.h);
     this.stars = new Dust(260, p.cream, [14, 12, 10], this.seed, 0.012, 5); this.stars.mesh.position.set(0, -3, -4); this.scene.add(this.stars.mesh);
     this.sparks = [0, 1].map((i) => { const s = new Sparks(120, [p.orange, p.cream, p.red], this.seed + i, { spread: 0.25, gravity: 1.5 }); this.scene.add(s.mesh); return s; });
-    this.dist = this.fitDist(this.title.userData.width, 0.7);
+    const tb = new THREE.Box3().setFromObject(this.title);
+    this.dist = Math.max(this.fitDist(this.title.userData.width, 0.7), this.fitDistH(tb.max.y - tb.min.y + 0.3, 0.17));
+    const front = new THREE.DirectionalLight(col('#fff3e6'), 1.6); front.position.set(0, 1.5, 10); this.scene.add(front);
   }
   update(t) {
     const lt = t - this.t0;
@@ -640,7 +664,7 @@ class Fall extends Base {
   }
   update(t) {
     const lt = t - this.t0;
-    const n = this.lineObjs.length, LH = 0.8;
+    const n = this.lineObjs.length, LH = 0.98;
     let shake = 0, squash = 0;
     // lines stack up: each new line falls onto the previous one; the stack squashes on impact
     this.lineObjs.forEach((g, i) => {
@@ -666,7 +690,7 @@ class Fall extends Base {
     this.dust.origin.set(0, top, 0); this.dust.update(t - this.tHero);
     const d = this.dist;
     this.camera.position.set(0, 1.7, d);
-    this.camera.lookAt(0, 1.05 + (top - 2.4) * 0.5, 0);
+    this.camera.lookAt(0, 0.7 + (top - 2.4) * 0.5, 0);
     this.camera.translateY(shake * 0.05 * Math.sin(t * 90));
     this.handheld(t);
   }
@@ -745,4 +769,62 @@ class Prompt extends Base {
   texts(t) { return this.hText && t > this.tPress + 0.9 ? [{ obj: this.hText, label: 'handle' }] : []; }
 }
 
-export const SCENES = { hook: Hook, name: Name, blocks: Blocks, assemble: Assemble, multiply: Multiply, timeline: Timeline, wireframe: Wireframe, question: Question, wall: Wall, reveal: Reveal, fall: Fall, prompt: Prompt };
+// 13. Orbit: the idea's own items (beat.items) fly in on the spoken words and circle the hero like a schedule ring.
+class Orbit extends Base {
+  async build() {
+    const p = this.pal, ar = this.ctx.lang === 'ar';
+    this.bg(mix(p.dark, p.blue, 0.35), 9, 34);
+    this.backdrop(p.blue, [0, 3.4, -7], 14, 0.5);
+    this.lights({ key: '#f2f4ff', keyI: 2.4, keyPos: [3, 9, 6], rim: p.orange, rimI: 26, fill: p.blue, fillI: 0.7, envI: 0.8 });
+    const floor = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), material('gloss', mix(p.dark, p.blue, 0.2), { roughness: 0.2 }));
+    floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; this.scene.add(floor);
+    this.h = this.hero(); this.h.scale.setScalar(0.95); this.scene.add(this.h);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.25, 0.025, 8, 160), material('glow', p.orange, { intensity: 4 }));
+    ring.rotation.x = Math.PI / 2; ring.position.y = 0.06; this.scene.add(ring); this.ring = ring;
+    const items = (this.beat.items && this.beat.items.length ? this.beat.items : this.words.map((w) => w.text)).slice(0, 6);
+    const ws = this.words.map((w) => w.t);
+    this.items = [];
+    for (const [k, str] of items.entries()) {
+      const shaped = await this.ctx.shape(str, { font: ar ? 'arabic' : 'sans', wght: 750 });
+      const dark = k % 2 === 0;
+      const label = textFlat(shaped, { size: 0.22, mat: new THREE.MeshBasicMaterial({ color: col(dark ? '#ffffff' : p.dark) }) });
+      const w = label.userData.width + 0.36;
+      const tile = roundedPanel(w, 0.46, 0.16, 0.18, dark ? [p.red, p.blue, p.orange][(k / 2) % 3 | 0] : p.cream, 'gloss');
+      label.position.set(0, -0.07, 0.1); tile.add(label);
+      const t = Math.min(this.t1 - 0.6, ws.length ? ws[Math.min(ws.length - 1, Math.round((k * (ws.length - 1)) / Math.max(1, items.length - 1)))] - 0.05 : this.t0 + 0.3 + k * 0.3);
+      tile.userData = { t, a: k * 2.4, w, k };
+      this.scene.add(tile); this.items.push(tile);
+    }
+    this.burst = new Sparks(70, [p.cream, p.orange, '#ffffff'], this.seed, { spread: 0.15, gravity: 1.5 }); this.scene.add(this.burst.mesh);
+  }
+  update(t) {
+    const lt = t - this.t0;
+    const spin = lt * 0.55;
+    this.h.position.y = 0.05 + Math.sin(lt * 2.2) * 0.06;
+    this.h.rotation.y = -lt * 0.9;
+    for (const it of this.items) {
+      const k = prog(t, it.userData.t, it.userData.t + 0.45);
+      it.visible = k > 0;
+      // helix: one height per item so front-facing labels never cover each other, all above the caption band
+      const a = it.userData.a + spin, R = 0.8;
+      const home = new THREE.Vector3(Math.sin(a) * R, 1.75 + it.userData.k * 0.4, Math.cos(a) * R);
+      const from = new THREE.Vector3(Math.sin(a) * 7, 6, Math.cos(a) * 7);
+      it.position.lerpVectors(from, home, expoOut(k));
+      it.scale.setScalar(Math.max(0.001, backOut(k, 1.6) * 0.72));
+      it.lookAt(this.camera.position.x, it.position.y, this.camera.position.z);
+    }
+    const last = this.items.filter((it) => t >= it.userData.t + 0.3).pop();
+    if (last) { this.burst.origin.copy(last.position); this.burst.update(t - last.userData.t - 0.3); } else this.burst.update(-1);
+    this.ring.scale.setScalar(1 + Math.sin(lt * 3) * 0.015);
+    const ca = -0.25 + lt * 0.08;
+    this.camera.position.set(Math.sin(ca) * 10.5, 3.3, Math.cos(ca) * 10.5);
+    this.camera.lookAt(0, 1.85, 0);
+    this.handheld(t);
+  }
+  events() {
+    return this.items.map((it) => ({ t: it.userData.t + 0.3, type: 'pop', gain: 0.5 }));
+  }
+  texts(t) { return this.items.filter((it) => it.visible && t - it.userData.t > 0.45 && it.position.z > 0.2).map((obj) => ({ obj, label: 'orbit' })); }
+}
+
+export const SCENES = { hook: Hook, name: Name, blocks: Blocks, assemble: Assemble, multiply: Multiply, timeline: Timeline, wireframe: Wireframe, question: Question, wall: Wall, reveal: Reveal, fall: Fall, prompt: Prompt, orbit: Orbit };

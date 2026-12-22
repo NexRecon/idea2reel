@@ -1,0 +1,283 @@
+{
+  "name": "photo-stories",
+  "idea": "an app that turns old photos into short stories",
+  "lang": "en",
+  "title": "Memoa",
+  "handle": "@memoa.app",
+  "voice": "af_bella",
+  "palette": {
+    "red": "#D9452B",
+    "orange": "#E8A15A",
+    "cream": "#F7EBD3",
+    "blue": "#6F86D6",
+    "dark": "#1A0F0C"
+  },
+  "music": {
+    "bpm": 123,
+    "root": 9,
+    "mode": "minor",
+    "seed": 21
+  },
+  "hero": {
+    "parts": [
+      {
+        "kind": "box",
+        "size": [
+          1.5,
+          0.12,
+          1.1
+        ],
+        "radius": 0.04,
+        "pos": [
+          -0.38,
+          0.08,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          0.16
+        ],
+        "color": "cream",
+        "material": "satin"
+      },
+      {
+        "kind": "box",
+        "size": [
+          1.5,
+          0.12,
+          1.1
+        ],
+        "radius": 0.04,
+        "pos": [
+          0.38,
+          0.08,
+          0
+        ],
+        "rot": [
+          0,
+          0,
+          -0.16
+        ],
+        "color": "cream",
+        "material": "satin"
+      },
+      {
+        "kind": "box",
+        "size": [
+          1.62,
+          0.08,
+          1.18
+        ],
+        "radius": 0.03,
+        "pos": [
+          0,
+          -0.02,
+          0
+        ],
+        "color": "red",
+        "material": "gloss"
+      },
+      {
+        "kind": "box",
+        "size": [
+          1.3,
+          1.55,
+          0.06
+        ],
+        "radius": 0.03,
+        "pos": [
+          0,
+          1.15,
+          0.05
+        ],
+        "rot": [
+          -0.12,
+          0,
+          0.05
+        ],
+        "color": "#FFFDF6",
+        "material": "satin"
+      },
+      {
+        "kind": "panel",
+        "size": [
+          1.1,
+          1.08,
+          0.02
+        ],
+        "radius": 0.02,
+        "pos": [
+          0,
+          1.26,
+          0.1
+        ],
+        "rot": [
+          -0.12,
+          0,
+          0.05
+        ],
+        "color": "orange",
+        "stripes": "red",
+        "stripeCount": 6,
+        "material": "satin"
+      },
+      {
+        "kind": "torus",
+        "r": 0.95,
+        "tube": 0.025,
+        "arc": 3.4,
+        "pos": [
+          0,
+          0.9,
+          -0.1
+        ],
+        "rot": [
+          0,
+          0,
+          -0.1
+        ],
+        "color": "#FFD9A0",
+        "material": "glow",
+        "intensity": 4
+      }
+    ],
+    "object": "instant photo print on a red stand with a glowing arc"
+  },
+  "beats": [
+    {
+      "scene": "hook",
+      "chapter": "Shoebox",
+      "lines": [
+        {
+          "text": "Old photos hide forgotten *stories*."
+        }
+      ]
+    },
+    {
+      "scene": "name",
+      "chapter": "Memoa",
+      "lines": [
+        {
+          "text": "Say hello to *Memoa*."
+        }
+      ]
+    },
+    {
+      "scene": "wireframe",
+      "chapter": "Restore",
+      "lines": [
+        {
+          "text": "Faded faces,"
+        },
+        {
+          "text": "back in full *color*."
+        }
+      ]
+    },
+    {
+      "scene": "blocks",
+      "chapter": "Write",
+      "lines": [
+        {
+          "text": "It doesn't just fix photos."
+        },
+        {
+          "text": "It *tells* what happened."
+        }
+      ],
+      "code": [
+        "scan(photo)",
+        "find(faces)",
+        "guess(place, season)",
+        "mood = 'warm'",
+        "story.write(short)",
+        "narrate(story)"
+      ]
+    },
+    {
+      "scene": "multiply",
+      "chapter": "Album",
+      "lines": [
+        {
+          "text": "One snapshot,"
+        },
+        {
+          "text": "a whole *chapter*."
+        }
+      ]
+    },
+    {
+      "scene": "timeline",
+      "chapter": "Film",
+      "lines": [
+        {
+          "text": "Narrated and scored,"
+        },
+        {
+          "text": "ready to *share*."
+        }
+      ]
+    },
+    {
+      "scene": "question",
+      "chapter": "Who",
+      "lines": [
+        {
+          "text": "Who's in your oldest *photo*?"
+        }
+      ]
+    },
+    {
+      "scene": "wall",
+      "chapter": "Album",
+      "lines": [
+        {
+          "text": "Every picture finally *speaks*."
+        }
+      ]
+    },
+    {
+      "scene": "reveal",
+      "chapter": "Memoa",
+      "lines": [
+        {
+          "text": "*Memoa*. Photos that talk."
+        }
+      ]
+    },
+    {
+      "scene": "fall",
+      "chapter": "Easy",
+      "lines": [
+        {
+          "text": "No editing."
+        },
+        {
+          "text": "No writing."
+        },
+        {
+          "text": "Just *memories*."
+        }
+      ]
+    },
+    {
+      "scene": "prompt",
+      "chapter": "Try",
+      "prompt": "make a story from grandma's photo",
+      "lines": [
+        {
+          "text": "Upload one *photo*."
+        }
+      ]
+    }
+  ],
+  "screens": [
+    "Grandma, summer",
+    "Wedding day",
+    "First bike",
+    "Beach trip",
+    "Story ready",
+    "Chapter one"
+  ]
+}

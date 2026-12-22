@@ -54,7 +54,7 @@ window.setup = async (data) => {
   R.setPixelRatio(1); R.setSize(W, H, false);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
   R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap;
-  R.toneMapping = THREE.ACESFilmicToneMapping; R.toneMappingExposure = 1.0;
+  R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.0; // keeps brand colours true (ACES greyed the creams)
   const gl = R.getContext();
   const dbg = gl.getExtension('WEBGL_debug_renderer_info');
   const gpu = dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
