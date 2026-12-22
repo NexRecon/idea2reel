@@ -7,7 +7,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { SCENES } from './scenes.js';
-import { clamp, easeIn, easeOut, prog } from './lib.js';
+import { clamp, easeIn, easeOut, prog, smooth } from './lib.js';
 
 const WHIP = 0.24; // seconds on each side of a cut
 
@@ -105,24 +105,40 @@ function beatAt(t) {
   return i;
 }
 
-// camera whip across a cut: outgoing accelerates away, incoming decelerates in from the other side
+// Transition across a cut: the outgoing camera rushes into its hero, the incoming one pulls back out of its own hero
+// (with a roll that alternates direction). Motion blur turns it into a zoom smear; the hero stays centred through
+// the cut, so the cut reads as one object becoming the next and never shows empty background.
+const _hp = new THREE.Vector3();
 function applyWhip(i, t) {
   const b = beats[i].beat;
   let a = 0, d = 1;
   if (i < beats.length - 1 && t > b.t1 - WHIP) { a = easeIn(prog(t, b.t1 - WHIP, b.t1)); d = i % 2 ? -1 : 1; }
-  else if (i > 0 && t < b.t0 + WHIP) { a = -(1 - easeOut(prog(t, b.t0, b.t0 + WHIP))); d = (i - 1) % 2 ? -1 : 1; }
+  else if (i > 0 && t < b.t0 + WHIP) { a = 1 - easeOut(prog(t, b.t0, b.t0 + WHIP)); d = (i - 1) % 2 ? -1 : 1; }
   if (a !== 0) {
-    const c = beats[i].camera;
-    c.rotateY(-d * a * 0.42);
-    c.rotateZ(d * a * 0.14);
-    c.translateX(d * a * 2.2);
+    const s = beats[i], c = s.camera;
+    let dist = 4;
+    if (s.h && s.h.visible) { s.h.updateMatrixWorld(); dist = c.position.distanceTo(s.h.getWorldPosition(_hp)); }
+    if (s.h && s.h.visible) { // aim at the hero so the push goes into it
+      const k = smooth(Math.min(1, a * 1.6));
+      const m = new THREE.Matrix4().lookAt(c.position, _hp, c.up);
+      const q = new THREE.Quaternion().setFromRotationMatrix(m);
+      c.quaternion.slerp(q, k);
+    }
+    c.rotateZ(d * a * a * 0.5);
+    c.translateZ(-a * dist * 0.72);
     c.updateMatrixWorld();
   }
   return Math.abs(a);
 }
 
-function renderAt(t) {
-  const i = beatAt(t);
+// Around a cut the two whipping shots dissolve into each other inside the motion-blur shutter (each sub-frame
+// shows one of them, the share moving from outgoing to incoming), so a cut never passes through empty background.
+const MIX = 0.12;
+function renderAt(t, pick = 0.5) {
+  let i = beatAt(t);
+  const b = beats[i].beat;
+  if (i > 0 && t < b.t0 + MIX && pick > smooth(clamp((t - b.t0 + MIX) / (2 * MIX)))) i -= 1;
+  else if (i < beats.length - 1 && t > b.t1 - MIX && pick <= smooth(clamp((t - b.t1 + MIX) / (2 * MIX)))) i += 1;
   const s = beats[i];
   s.update(t);
   const a = applyWhip(i, t);
@@ -177,7 +193,7 @@ window.frame = async (fi) => {
   let whip = 0;
   for (let k = 0; k < N; k++) {
     const ts = T + ((k + 0.5) / N - 0.5) * shutter / fps;
-    const r = renderAt(Math.max(0, ts));
+    const r = renderAt(Math.max(0, ts), ((k * 0.618034 + 0.31) % 1));
     whip = Math.max(whip, r.a);
     R.setRenderTarget(accRT); R.autoClear = false; R.render(accScene, accCam); R.autoClear = true;
   }

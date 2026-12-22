@@ -93,3 +93,14 @@ Design scores (all three drafts):
 | Captions/typography | 7 | Arabic joined RTL captions in Cairo/Amiri, English sans + italic serif; no overlaps |
 | Sound placement | 5 | events at every landing/whip by timestamps (cannot hear; needs ears) |
 Next: (1) transitions that never show empty background, (2) fall fog / reveal hold, (3) richer floors.
+
+## Round 4 — transitions
+What was wrong: sideways whips turned both cameras away from their content, so the frames at each cut were flat
+background colour (photos 5.5 s, 22.5 s; study 19.5 s). Adding a dissolve inside the shutter did not help (both shots
+were still turned away) -> changed method: the outgoing camera turns toward its hero and rushes into it, the incoming
+camera pulls back out of its own hero, with an alternating roll; the two shots dissolve over +-0.12 s inside the
+motion-blur shutter. Cut frames now show the hero smeared through the cut (one object becoming the next).
+Also: fall-scene fog now starts behind the words (photos' "No editing." was washed out).
+Checks: all three drafts pass everything except draft size; compare PASS.
+Scores: Transitions 5 -> 7 (every cut carries a hero; incoming shots whose hero appears late, e.g. wireframe, still
+start on a dim room). Composition 6 -> 7 (fall no longer foggy). Others unchanged.

@@ -661,6 +661,7 @@ class Fall extends Base {
     this.tHero = this.lineObjs[this.lineObjs.length - 1].userData.t + 0.15;
     this.dust = new Sparks(80, [p.orange, p.red, '#ffffff'], this.seed, { spread: 0.1, gravity: 4, intensity: 2 }); this.scene.add(this.dust.mesh);
     this.dist = this.fitDist(this.maxW, 0.74);
+    this.bg(p.cream, this.dist + 4, this.dist + 40); // fog starts behind the words, never on them
   }
   update(t) {
     const lt = t - this.t0;
