@@ -10,7 +10,8 @@ class Base {
     this.ctx = ctx; this.beat = beat; this.pal = ctx.palette;
     this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(34, ctx.W / ctx.H, 0.05, 400);
-    this.seed = hashStr(beat.scene + ':' + beat.index);
+    this.seed = hashStr(ctx.spec.name + ':' + beat.scene + ':' + beat.index); // layouts differ per idea
+    this.variant = beat.variant ?? hashStr(ctx.spec.name) % 3;
     this.r = rng(this.seed);
     this.words = beat.lines.flatMap((l) => l.words);
   }
@@ -437,7 +438,7 @@ class Timeline extends Base {
     const side = this.seed % 2 ? 1 : -1, v = (this.seed % 5) / 4;
     this.camera.position.set(side * lerp(1.6 + v, 0.9 + v, lt / this.dur), 3.4 + v * 1.4, 10.8 - v);
     this.camera.lookAt(side * 0.3, 2.9, -1);
-    this.camera.rotateZ(side * (0.04 + v * 0.05));
+    this.camera.rotateZ(side * (0.02 + v * 0.02));
     this.cx = 0.2 * this.camera.position.x + 0.24 * side;
     this.layoutPills(t);
     this.handheld(t);
@@ -456,7 +457,7 @@ class Timeline extends Base {
       let x = (this.cx || 0) - total / 2;
       const ar = this.ctx.lang === 'ar';
       const ordered = ar ? [...rw].reverse() : rw;
-      ordered.forEach((p) => { p.position.x = x + p.userData.w / 2; p.position.y = 3.9 - ri * 0.72; p.position.z = 1.4; x += p.userData.w + 0.12; });
+      ordered.forEach((p) => { p.position.x = x + p.userData.w / 2; p.position.y = 3.95 - ri * 0.8; p.position.z = 1.4; x += p.userData.w + 0.12; });
     });
   }
   events() {
@@ -725,10 +726,21 @@ class Prompt extends Base {
     this.bar.add(this.typed);
     this.caret = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.2, 0.01), new THREE.MeshBasicMaterial({ color: col(p.dark) })); this.caret.position.z = 0.17; this.bar.add(this.caret);
     this.bar.position.set(0, 1.8, 0); this.bar.rotation.x = -0.12;
+    // three framings so ideas never end on the same picture: 0 hero above the bar; 1 dark set, side camera, hero
+    // beside the bar; 2 hero towering behind the bar
+    if (this.variant === 1) {
+      this.bg(mix(p.dark, p.blue, 0.25), 10, 36); floor.material = material('gloss', mix(p.dark, p.blue, 0.2), { roughness: 0.2 });
+      this.bar.rotation.y = 0.32; this.bar.position.set(-0.25, 1.4, 0);
+      this.heroEnd = { x: 0.85, y: 2.45, z: -0.9, s: 0.8 }; this.camX = -1.8;
+    } else if (this.variant === 2) {
+      this.bg(mix(p.blue, p.cream, 0.25), 10, 40); floor.material = material('satin', mix(p.blue, p.cream, 0.35));
+      this.bar.position.set(0, 1.25, 0.6);
+      this.heroEnd = { x: 0, y: 1.0, z: -2.4, s: 1.55 }; this.camX = 0;
+    } else { this.heroEnd = { x: 0, y: 2.3, z: -0.6, s: 0.85 }; this.camX = 0; }
     this.handle = this.beat.handle || this.ctx.spec.handle;
     if (this.handle) {
       this.hText = await this.text(this.handle, { flat: true, size: 0.2, font: 'sans', wght: 600, mat: new THREE.MeshBasicMaterial({ color: col(p.dark) }) });
-      this.hText.position.set(0, 1.05, 0.1); this.scene.add(this.hText);
+      this.hText.position.set(this.bar.position.x, this.bar.position.y - 0.75, this.bar.position.z + 0.1); this.hText.rotation.y = this.bar.rotation.y; this.scene.add(this.hText);
     }
     this.h = this.hero(); this.scene.add(this.h);
     this.units = this.typed.userData.units;
@@ -753,13 +765,14 @@ class Prompt extends Base {
     const bw = this.bar.localToWorld(this.btn.position.clone());
     const kh = prog(t, this.tPress + 0.1, this.tPress + 0.7);
     this.h.visible = kh > 0;
-    this.h.position.set(lerp(bw.x, 0, easeOut(kh)), lerp(bw.y, 2.3, backOut(kh, 1.6)), lerp(bw.z, -0.6, kh));
-    this.h.scale.setScalar(0.85 * Math.max(0.01, easeOut(kh * 1.5)));
+    const he = this.heroEnd;
+    this.h.position.set(lerp(bw.x, he.x, easeOut(kh)), lerp(bw.y, he.y, backOut(kh, 1.6)), lerp(bw.z, he.z, kh));
+    this.h.scale.setScalar(he.s * Math.max(0.01, easeOut(kh * 1.5)));
     this.h.rotation.y = lt * 2;
-    if (this.hText) { const kk = easeOut(prog(t, this.tPress + 0.5, this.tPress + 0.9)); this.hText.visible = kk > 0; this.hText.position.y = lerp(0.8, 1.05, kk); this.hText.children.forEach((m) => { m.material.transparent = true; m.material.opacity = kk; }); }
+    if (this.hText) { const kk = easeOut(prog(t, this.tPress + 0.5, this.tPress + 0.9)); this.hText.visible = kk > 0; this.hText.position.y = this.bar.position.y - lerp(1.0, 0.75, kk); this.hText.children.forEach((m) => { m.material.transparent = true; m.material.opacity = kk; }); }
     const d = this.fitDist(3.6, 0.86);
-    this.camera.position.set(0, 3.6 + lt * 0.03, d * lerp(1.06, 1.0, easeOut(lt / this.dur)));
-    this.camera.lookAt(0, 2.0, 0);
+    this.camera.position.set(this.camX, 3.6 + lt * 0.03, d * lerp(1.06, 1.0, easeOut(lt / this.dur)));
+    this.camera.lookAt(this.camX * 0.15, 2.0, 0);
     this.handheld(t, 0.5);
   }
   events() {

@@ -104,3 +104,17 @@ Also: fall-scene fog now starts behind the words (photos' "No editing." was wash
 Checks: all three drafts pass everything except draft size; compare PASS.
 Scores: Transitions 5 -> 7 (every cut carries a hero; incoming shots whose hero appears late, e.g. wireframe, still
 start on a dim room). Composition 6 -> 7 (fall no longer foggy). Others unchanged.
+
+## Round 5 — no two ideas look alike
+What was wrong: on the full renders `npm run compare` failed: the closing prompt scenes of all three ideas had the
+same framing (near-identical frames at 26-29 s). Root cause: scene random seeds depended only on scene + index, not
+on the idea.
+What changed: scene seeds now include the idea name (every layout varies per idea); the prompt scene has three
+framings (hero above the bar / dark set with side camera and hero beside the bar / hero towering behind the bar),
+picked from the idea name or `beat.variant`. Timeline tilt reduced and pill rows spaced (pills overlapped).
+Full renders 1080x1920: ALL CHECKS PASS for all three; compare PASS.
+| idea | duration | LUFS / TP | speech | captions | 
+|---|---|---|---|---|
+| water-bottle | 33.10 s | -14.1 / -1.6 | 97.1% | 66/66, mean 0.024 s |
+| photo-stories | 31.00 s | -14.1 / -1.6 | 96.5% | 55/55, mean 0.019 s |
+| study-planner | 34.00 s | -14.1 / -1.5 | 90.0% | 36/36, mean 0.031 s |
