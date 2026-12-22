@@ -153,3 +153,21 @@ Next steps (round 6+):
 2. 3D quality: richer floors (subtle grid/gradient/reflection), background depth.
 3. Motion: slow push or hero turn in the reveal hold and prompt ending.
 4. Then: wireframe incoming shot, assemble blank start, photo print face, the "w" glyph.
+
+## Look test — Blender Cycles (loop paused, waiting for the user's approval)
+User feedback: the 3D looks ordinary and too simple. Nothing in the pipeline was changed; the test lives in `looktest/`
+(bpy 5.2.6 LTS, Cycles, OptiX, in `.venv-bpy`, git-ignored). Stills in `out/looktest/`.
+What makes the reference richer than ours:
+- Detail: ribs, seams, necks, bases, real screens; ours was 5 plain shapes.
+- Materials: metal, clay, opal glass, gloss side by side; ours was one plastic look.
+- Light: large soft sources, stripes and lit walls; ours was point lights in the dark, creams went grey-brown.
+- Reflections: the tile floor mirrors warm light and the letters; ours had nothing to reflect.
+- Depth: sets with alcoves, props, blurred front and back; ours was a fogged empty background.
+- Number of objects: hundreds of phones, each different; ours were identical bottles.
+- Camera: low and close, wide enough to feel large, with real blur.
+Test scenes: hero close up (double-wall glass, water, drops, knurled steel, ribbed cap, set with props); name on relief
+tiles; 23 curved rows of bottles with 4 water levels and 5 colourways.
+Time per 1080x1920 frame, moving camera, motion blur, 64 samples + OpenImageDenoise, RTX 5050 Laptop:
+hero 8.8 s, name 6.7 s, many 18.7 s (first frame ~1 s more). 993 frames: about 2.5-3.2 h (three.js: about 2.5 min).
+Not tested: flicker between frames, the other 9 scenes, Arabic text in Blender.
+CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, about 19 h or more per video.

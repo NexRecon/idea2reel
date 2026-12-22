@@ -7,3 +7,5 @@ build/
 reference/
 *.log
 assets/fonts/*.ttf
+.venv-bpy/
+__pycache__/
