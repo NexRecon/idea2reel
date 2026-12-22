@@ -1,0 +1,44 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+@font-face { font-family: Inter; src: url(/assets/fonts/Inter.ttf); font-weight: 100 900; }
+@font-face { font-family: ISerif; src: url(/assets/fonts/InstrumentSerif-Italic.ttf); font-style: italic; }
+@font-face { font-family: Cairo; src: url(/assets/fonts/Cairo.ttf); font-weight: 200 1000; }
+@font-face { font-family: Amiri; src: url(/assets/fonts/Amiri-Bold.ttf); font-weight: 700; }
+@font-face { font-family: Plex; src: url(/assets/fonts/IBMPlexMono-Medium.ttf); }
+html, body { margin: 0; background: #000; overflow: hidden; }
+#c { position: absolute; left: 0; top: 0; }
+#cap {
+  position: absolute; left: 8%; right: 8%; top: 64%; height: 18%;
+  display: flex; align-items: flex-start; justify-content: center;
+}
+#capline {
+  text-align: center; color: #fff; line-height: 1.12;
+  font: 800 calc(var(--u) * 70px) Inter; letter-spacing: -0.02em;
+  text-shadow: 0 calc(var(--u) * 3px) calc(var(--u) * 18px) rgba(0, 0, 0, .45);
+}
+#capline .w { display: inline-block; white-space: pre; transform-origin: 50% 80%; }
+#capline .k { font: italic 400 calc(var(--u) * 88px) ISerif; letter-spacing: 0; }
+html[lang=ar] #capline { font: 800 calc(var(--u) * 72px) Cairo; line-height: 1.35; letter-spacing: 0; }
+html[lang=ar] #capline .k { font: 700 calc(var(--u) * 80px) Amiri; }
+.hud {
+  position: absolute; top: 10.4%; font: 500 calc(var(--u) * 22px) Plex; letter-spacing: .04em;
+  color: rgba(255, 255, 255, .82); text-shadow: 0 0 calc(var(--u) * 8px) rgba(0, 0, 0, .3);
+}
+#hl { left: 8%; } #hr { right: 8%; }
+html[lang=ar] #hl { font-family: Plex, Cairo; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/node_modules/three/build/three.module.js", "three/addons/": "/node_modules/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="cap"><div id="capline"></div></div>
+<div class="hud" id="hl"></div>
+<div class="hud" id="hr"></div>
+<script type="module" src="/src/render/engine.js"></script>
+</body>
+</html>

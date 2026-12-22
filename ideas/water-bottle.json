@@ -1,0 +1,32 @@
+{
+  "name": "water-bottle",
+  "idea": "a smart water bottle that reminds you to drink",
+  "lang": "en",
+  "title": "Aquin",
+  "handle": "@aquin.bottle",
+  "voice": "am_michael",
+  "palette": { "red": "#E8402F", "orange": "#F09A4A", "cream": "#F6F1DE", "blue": "#5E9BEF", "dark": "#0C1220" },
+  "music": { "bpm": 123, "root": 2, "mode": "minor", "seed": 7 },
+  "hero": { "parts": [
+    { "kind": "lathe", "profile": [[0,0],[0.36,0],[0.42,0.06],[0.43,0.2],[0.43,1.55],[0.4,1.68],[0.3,1.8],[0.28,1.86],[0,1.86]], "color": "blue", "material": "gloss" },
+    { "kind": "cylinder", "r": 0.436, "h": 0.1, "pos": [0, 0.62, 0], "color": "#9FE8FF", "material": "glow", "intensity": 4 },
+    { "kind": "torus", "r": 0.33, "tube": 0.03, "pos": [0, 1.62, 0], "rot": [1.5708, 0, 0], "color": "#9FE8FF", "material": "glow", "intensity": 5 },
+    { "kind": "cylinder", "r": 0.3, "h": 0.34, "pos": [0, 2.02, 0], "color": "cream", "material": "gloss" },
+    { "kind": "torus", "r": 0.14, "tube": 0.035, "pos": [0, 2.26, 0], "color": "cream", "material": "gloss" }
+  ]},
+  "beats": [
+    { "scene": "hook", "chapter": "Hook", "lines": [ { "text": "You forgot to *drink* again." } ] },
+    { "scene": "name", "chapter": "Name", "lines": [ { "text": "Meet *Aquin*." } ] },
+    { "scene": "blocks", "chapter": "Smart", "lines": [ { "text": "It doesn't just hold water." }, { "text": "It *remembers* for you." } ],
+      "code": ["sip.every(45, 'min')", "glow(ring, 'soft blue')", "track(today, goal: 2.5)", "if (thirsty) remind()", "sync(phone, silent)", "streak += 1"] },
+    { "scene": "assemble", "chapter": "Plan", "lines": [ { "text": "It plans your day," }, { "text": "one *sip* at a time." } ] },
+    { "scene": "multiply", "chapter": "Count", "lines": [ { "text": "Every sip is counted." }, { "text": "Every *single* one." } ] },
+    { "scene": "timeline", "chapter": "Remind", "lines": [ { "text": "A soft glow," }, { "text": "right on *time*." } ] },
+    { "scene": "wireframe", "chapter": "Build", "lines": [ { "text": "Sealed, light," }, { "text": "and built to *last*." } ] },
+    { "scene": "question", "chapter": "Question", "lines": [ { "text": "So, how much did you drink *today*?" } ] },
+    { "scene": "wall", "chapter": "Reveal", "lines": [ { "text": "You'd never have to *guess*." } ] },
+    { "scene": "reveal", "chapter": "Reveal", "lines": [ { "text": "This is *Aquin*." } ] },
+    { "scene": "fall", "chapter": "Simple", "lines": [ { "text": "No apps." }, { "text": "No alarms." }, { "text": "Just *water*." } ] },
+    { "scene": "prompt", "chapter": "Start", "prompt": "remind me to drink water", "lines": [ { "text": "Take a *sip*." } ] }
+  ]
+}
