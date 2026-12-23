@@ -123,40 +123,6 @@ def mat(name, color='#ffffff', rough=.4, metal=0, coat=0, trans=0, ior=1.5, emit
     MATS[name] = m
     return m
 
-def steel(): return mat('steel', '#C9CDD4', .2, 1, aniso=.6, rvar=.07, bscale=30, stretch=(1, 1, 14))
-def thin():
-    """Distant glass: a tinted see-through shell with a fresnel shine, no refraction."""
-    if 'thin' in MATS: return MATS['thin']
-    m = bpy.data.materials.new('thin'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear()
-    o, mx, t, g, w = (n.new('ShaderNode' + x) for x in ('OutputMaterial', 'MixShader', 'BsdfTransparent', 'BsdfGlossy', 'LayerWeight'))
-    t.inputs[0].default_value = rgb('#CFE8FF'); g.inputs['Roughness'].default_value = .04; w.inputs[0].default_value = .35
-    l.new(w.outputs['Fresnel'], mx.inputs[0]); l.new(t.outputs[0], mx.inputs[1]); l.new(g.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], o.inputs[0])
-    MATS['thin'] = m; return m
-
-def far_water(): return mat('farwater', '#4AA6F0', .05, coat=1, emit=.28)
-
-def wood(name, a, b, rough=.32):
-    """Oiled wood: long grain with darker rings."""
-    if name in MATS: return MATS[name]
-    m = mat(name, a, rough, coat=.35, bump=.12, bscale=9, rvar=.08, stretch=(.35, 5, 5)); n, l = m.node_tree.nodes, m.node_tree.links
-    tc, mp, no, r = (n.new('ShaderNode' + x) for x in ('TexCoord', 'Mapping', 'TexNoise', 'ValToRGB'))
-    mp.inputs['Scale'].default_value = (.5, 7, 7); no.inputs['Scale'].default_value = 2.2; no.inputs['Detail'].default_value = 8; no.inputs['Distortion'].default_value = .6
-    e = r.color_ramp.elements; e[0].position, e[1].position = .36, .66; e[0].color, e[1].color = rgb(b), rgb(a)
-    l.new(tc.outputs['Object'], mp.inputs[0]); l.new(mp.outputs[0], no.inputs['Vector']); l.new(no.outputs[0], r.inputs[0])
-    l.new(r.outputs[0], next(x for x in n if x.type == 'BSDF_PRINCIPLED').inputs['Base Color']); return m
-
-def brass(): return mat('brass', '#E3A552', .2, 1, rvar=.08, bscale=20)
-
-def water(): return mat('water', '#BFE9FF', 0, trans=1, ior=1.33)
-def clear(): return mat('clear', '#F4FCFF', 0, trans=1, ior=1.48)
-
-def glow_gradient(name, top, bottom, z0, z1, power, lamp=False):
-    m = mat(name, top, .5, emit=power, lamp=lamp); n, l = m.node_tree.nodes, m.node_tree.links
-    g, s, mr, r = (n.new('ShaderNode' + x) for x in ('NewGeometry', 'SeparateXYZ', 'MapRange', 'ValToRGB'))
-    mr.inputs['From Min'].default_value = z0; mr.inputs['From Max'].default_value = z1
-    r.color_ramp.elements[0].color = rgb(bottom); r.color_ramp.elements[1].color = rgb(top)
-    l.new(g.outputs['Position'], s.inputs[0]); l.new(s.outputs['Z'], mr.inputs[0]); l.new(mr.outputs[0], r.inputs[0])
-    l.new(r.outputs[0], next(x for x in n if x.type == 'BSDF_PRINCIPLED').inputs['Emission Color']); return m
 
 # ---------- modelling ----------
 def mesh(name, v, f, m=None, smooth=True, coll=None):
@@ -216,44 +182,12 @@ def scatter_mesh(name, items, m, coll=None, sub=2):
     F = np.concatenate([bf + i*len(bv) for i in range(len(items))])
     return mesh(name, V, F.tolist(), m, coll=coll)
 
-def card(C, r, z0, z1, half, color='#A9E2FF', power=1.0):
-    """Studio 'back card': a soft light behind clear liquid that only refracted rays can see, so water glows instead of going dark."""
-    m = MATS.get('card')
-    if not m:
-        m = bpy.data.materials.new('card'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear()
-        o, mx, e, t, uv, w = (n.new('ShaderNode' + x) for x in ('OutputMaterial', 'MixShader', 'Emission', 'BsdfTransparent', 'Attribute', 'Math'))
-        uv.attribute_name = 'fade'; w.operation = 'MULTIPLY'; w.inputs[1].default_value = .62
-        e.inputs[0].default_value = rgb(color); e.inputs[1].default_value = power
-        l.new(uv.outputs['Fac'], w.inputs[0]); l.new(w.outputs[0], mx.inputs[0]); l.new(t.outputs[0], mx.inputs[1]); l.new(e.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], o.inputs[0])
-        MATS['card'] = m
-    v, f, fa, N = [], [], [], 24
-    for i in range(N+1):
-        u = i/N*2-1; a = pi/2 + u*half
-        for z, g in ((z0, 1), ((z0+z1)/2, .85), (z1, .6)): v.append((r*cos(a), r*sin(a), z)); fa.append(g*(1-u**4))
-    for i in range(N):
-        for j in range(2): q = i*3+j; f.append((q, q+3, q+4, q+1))
-    o = mesh('card', v, f, m, coll=C); at = o.data.attributes.new('fade', 'FLOAT', 'POINT'); at.data.foreach_set('value', fa)
-    o.visible_camera = o.visible_diffuse = o.visible_glossy = o.visible_shadow = False
-    return o
 
 def place(coll, loc=(0,0,0), rz=0, s=1, tilt=(0,0)):
     e = bpy.data.objects.new('i', None); e.instance_type = 'COLLECTION'; e.instance_collection = coll
     e.location = loc; e.rotation_euler = (tilt[0], tilt[1], rz); e.scale = (s, s, s)
     bpy.context.scene.collection.objects.link(e); return e
 
-
-def portal(y, hw, top, th, m, n=5, bev=.09):
-    """A thick wall with a tall rounded opening (superellipse). Several in a row make a deep set."""
-    N, cz, hh = 160, (top - 1) / 2, (top + 1) / 2
-    C = [Vector((math.copysign(abs(cos(a))**(2/n), cos(a))*hw, cz + math.copysign(abs(sin(a))**(2/n), sin(a))*hh)) for a in (2*pi*i/N for i in range(N))]
-    sec = fillet([(9, 0), (0, 0, bev), (0, th, bev), (9, th)], 6); v, f, K = [], [], 0
-    for i in range(N):
-        t = (C[(i+1) % N] - C[i-1]).normalized(); nr = Vector((t.y, -t.x))
-        for d in sec: v.append((C[i].x + nr.x*d.x, y + d.y, C[i].y + nr.y*d.x))
-    K = len(sec)
-    for i in range(N):
-        for j in range(K-1): a, b = i*K+j, (i+1) % N*K+j; f.append((a, a+1, b+1, b))
-    o = mesh('portal', v, f, m); o.data.set_sharp_from_angle(angle=.8); return o
 
 # ---------- 3D text: HarfBuzz outlines (joined Arabic, right-to-left), merged and extruded ----------
 def shaped(s, font=None):

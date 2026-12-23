@@ -203,13 +203,28 @@ function overlay(fi, T, b) {
   return { boxes };
 }
 
+// White words need 4.5:1 against the picture behind them. The shade follows the picture slowly, so it never flickers.
+const probe = Object.assign(document.createElement('canvas'), { width: 18, height: 6 });
+let shade = 0, shadeLine = null;
+function legible(box) {
+  const el = document.getElementById('shade');
+  if (!box) { shade *= 0.8; el.style.opacity = String(shade); return; }
+  const [x0, y0, x1, y1] = box.rect, g = probe.getContext('2d', { willReadFrequently: true });
+  g.drawImage(document.getElementById('c'), x0, y0, x1 - x0, y1 - y0, 0, 0, 18, 6);
+  const d = g.getImageData(0, 0, 18, 6).data, lin = (c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4), lum = (a) => { const o = []; for (let i = 0; i < d.length; i += 4) o.push(0.2126 * lin(d[i] * (1 - a)) + 0.7152 * lin(d[i + 1] * (1 - a)) + 0.0722 * lin(d[i + 2] * (1 - a))); return o.sort((p, q) => p - q)[Math.floor(o.length * 0.9)]; };
+  let need = 0; while (need < 0.7 && 1.05 / (lum(need) + 0.05) < 5) need += 0.02;
+  shade = shadeLine !== box.line || need > shade ? Math.max(need, shade * 0.9) : shade + (need - shade) * 0.08; shadeLine = box.line;
+  const p = 0.05 * W; Object.assign(el.style, { left: `${x0 - p}px`, top: `${y0 - p * 0.7}px`, width: `${x1 - x0 + 2 * p}px`, height: `${y1 - y0 + 1.4 * p}px`, opacity: String(shade) });
+  box.contrast = 1.05 / (lum(shade) + 0.05);
+}
+
 window.frame = async (fi, plate) => {
   const fps = D.fps, T = fi / fps;
   const ib = beatAt(T), sb = beats[ib], b = sb.beat;
   if (plate) {
     const img = new Image(); img.src = plate; await img.decode();
     document.getElementById('c').getContext('2d').drawImage(img, 0, 0, W, H);
-    return { beat: ib, whip: 0, boxes: overlay(fi, T, b).boxes };
+    const { boxes } = overlay(fi, T, b); legible(boxes.find((x) => x.kind === 'caption')); return { beat: ib, whip: 0, boxes };
   }
   const nearCut = (ib < beats.length - 1 && T > b.t1 - WHIP - 0.05) || (ib > 0 && T < b.t0 + WHIP + 0.05);
   const N = nearCut ? (D.draft ? 10 : 18) : (D.draft ? 4 : 8);

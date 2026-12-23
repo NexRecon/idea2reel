@@ -1,9 +1,11 @@
 // Technical checks for a rendered reel. usage: npm run check -- out/<name>.mp4   (exit 1 on any failure)
 const fs = require('fs');
 const path = require('path');
-const { execFileSync, spawnSync } = require('child_process');
+const { execFileSync, execFile } = require('child_process');
 const { measureLoudness } = require('../src/audio');
 const { hash } = require('../src/final');
+const { isLegacy } = require('../src/spec');
+const { quality: measureQuality } = require('./quality');
 
 const ROOT = path.join(__dirname, '..');
 const video = process.argv[2];
@@ -17,38 +19,42 @@ const lang = tl.lang || spec.lang || (/[\u0600-\u06FF]/.test(JSON.stringify(spec
 const results = [];
 const check = (id, pass, detail) => { results.push({ id, pass: !!pass, detail }); };
 
-// 1. format
-const pr = JSON.parse(execFileSync('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video]));
+const draft = /\.draft\.mp4$/.test(video), modern = !isLegacy(spec) && rep.mode?.startsWith('cycles');
+
+(async () => {
+const run = (cmd, args, opt = {}) => new Promise((res, rej) => execFile(cmd, args, { maxBuffer: 1 << 28, ...opt }, (e, out, err) => (e ? rej(e) : res({ out, err }))));
+const lav = async (f) => (await run('ffmpeg', ['-hide_banner', '-nostats', '-i', video, '-vf', f, '-an', '-f', 'null', '-'])).err;
+const PW = 54, PH = 96, asrFile = path.join(work, 'asr.json');
+// the slow measurements do not depend on each other: all at once
+const [probe, blackLog, freezeLog, entLog, small, heard, L] = await Promise.all([
+  run('ffprobe', ['-v', 'error', '-show_streams', '-show_format', '-of', 'json', video]),
+  lav('blackdetect=d=0.05:pic_th=0.97:pix_th=0.08'), lav('freezedetect=n=0.0015:d=0.5'), lav('scale=270:480,entropy,metadata=print:key=lavfi.entropy.normalized_entropy.normal.Y'),
+  run('ffmpeg', ['-v', 'error', '-i', video, '-vf', `scale=${PW}:${PH}:flags=area,format=gray`, '-f', 'rawvideo', '-'], { encoding: 'buffer' }),
+  run(path.join(ROOT, '.venv/bin/python'), [path.join(ROOT, 'tools/asr.py'), video, lang]), Promise.resolve().then(() => measureLoudness(video)),
+]);
+
+// 1. format (a draft is half size on purpose; everything else about it must already be right)
+const pr = JSON.parse(probe.out), size = draft ? [540, 960] : [1080, 1920];
 const v = pr.streams.find((s) => s.codec_type === 'video'), a = pr.streams.find((s) => s.codec_type === 'audio');
 const vd = parseFloat(v.duration), ad = parseFloat(a?.duration ?? 0), fps = v.r_frame_rate.split('/').reduce((n, d) => n / d);
-check('format', v.width === 1080 && v.height === 1920 && Math.abs(fps - 30) < 0.01 && vd >= 30 && vd <= 45 && v.codec_name === 'h264' && a?.codec_name === 'aac' && Math.abs(vd - ad) <= 0.1,
-  `${v.width}x${v.height} ${fps}fps ${vd.toFixed(2)}s ${v.codec_name}+${a?.codec_name} |v-a|=${Math.abs(vd - ad).toFixed(3)}s`);
-
-const formatIssues = [
-  [v.width === 1080 && v.height === 1920, 'size'], [vd >= 30 && vd <= 45, 'length'],
-  [Math.abs(fps - 30) < 0.01 && v.codec_name === 'h264' && a?.codec_name === 'aac' && Math.abs(vd - ad) <= 0.1, 'streams'],
-].filter(([ok]) => !ok).map(([, id]) => id);
+check('format', v.width === size[0] && v.height === size[1] && Math.abs(fps - 30) < 0.01 && vd >= 30 && vd <= 45 && v.codec_name === 'h264' && a?.codec_name === 'aac' && Math.abs(vd - ad) <= 0.1,
+  `${v.width}x${v.height}${draft ? ' (draft size)' : ''} ${fps}fps ${vd.toFixed(2)}s ${v.codec_name}+${a?.codec_name} |v-a|=${Math.abs(vd - ad).toFixed(3)}s`);
 
 // 2. black / empty / frozen frames, console errors
-const lav = (f) => spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', video, '-vf', f, '-an', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stderr;
-const blackRuns = lav('blackdetect=d=0.05:pic_th=0.97:pix_th=0.08').match(/black_start:[\d.]+ black_end:[\d.]+/g) || [];
-const black = blackRuns.length;
-const freeze = lav('freezedetect=n=0.0015:d=0.5').match(/freeze_start: [\d.]+/g) || [];
-const ent = lav('scale=270:480,entropy,metadata=print:key=lavfi.entropy.normalized_entropy.normal.Y').match(/normal.Y=([\d.]+)/g) || [];
-const flat = ent.map((s, i) => [i, parseFloat(s.split('=')[1])]).filter(([, e]) => e < 0.18);
+const blackRuns = blackLog.match(/black_start:[\d.]+ black_end:[\d.]+/g) || [], black = blackRuns.length;
+const freeze = freezeLog.match(/freeze_start: [\d.]+/g) || [];
+const flat = (entLog.match(/normal.Y=([\d.]+)/g) || []).map((s, i) => [i, parseFloat(s.split('=')[1])]).filter(([, e]) => e < 0.18);
 check('frames', black === 0 && freeze.length === 0 && flat.length === 0 && rep.errors.length === 0,
   `black runs ${black} ${blackRuns.join(' ')}, frozen runs ${freeze.length} ${freeze.join(' ')}, flat frames ${flat.length}${flat.length ? ' e.g. ' + flat.slice(0, 5).map(([i]) => (i / 30).toFixed(2) + 's').join(',') : ''}, console errors ${rep.errors.length}`);
 
 // 3. loudness
-const L = measureLoudness(video);
 check('loudness', Math.abs(L.I + 14) <= 1 && L.TP < -1, `${L.I} LUFS, true peak ${L.TP} dBTP`);
 
 // 4. speech recognition vs script, 5. caption timing
 const norm = (w) => w.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase()
   .replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').replace(/^(و|ف)(?=..)/, (m) => m);
-const asrFile = path.join(work, 'asr.json');
-execFileSync('bash', ['-c', `"${ROOT}/.venv/bin/python" "${ROOT}/tools/asr.py" "${video}" ${lang} > "${asrFile}" 2>/dev/null`]);
-const asr = JSON.parse(fs.readFileSync(asrFile));
+const asr = JSON.parse(heard.out);
+fs.writeFileSync(asrFile, heard.out);
 const script = tl.lines.flatMap((l) => l.words);
 // LCS alignment (Arabic also matches when one word contains the other, for attached particles)
 const eq = (x, y) => x === y || (lang === 'ar' && x.length > 2 && y.length > 2 && (x.endsWith(y) || y.endsWith(x)));
@@ -95,7 +101,7 @@ for (const fr of rep.boxes) {
 check('safe-area', outF.length === 0 && ovF.length === 0, `frames with text outside safe area: ${outF.length}${outF.length ? ' (' + outF.slice(0, 4).join('; ') + ')' : ''}; frames with overlapping text: ${ovF.length}${ovF.length ? ' (' + ovF.slice(0, 4).join('; ') + ')' : ''}`);
 
 // 7. Arabic shaping: joined forms + right-to-left order in the fonts used for captions and 3D text
-(async () => {
+{
   if (lang === 'ar') {
     const { shape } = require('../src/text');
     const words = [...new Set([...script.map((w) => w.text), ...spec.title.split(/\s+/)])];
@@ -117,11 +123,15 @@ check('safe-area', outF.length === 0 && ovF.length === 0, `frames with text outs
     const dir = rep.captionDir || 'unknown';
     check('arabic', probs.length === 0 && dir === 'rtl', `${words.length} words checked in Cairo + Amiri; caption dir=${dir}; ${probs.length ? probs.slice(0, 5).join('; ') : 'all joined, right-to-left'}`);
   } else check('arabic', true, 'n/a (English reel)');
+}
+if (modern) measureQuality({ raw: small.out, S: PW * PH, tl, rep, mix: JSON.parse(fs.readFileSync(path.join(work, 'mix.json'))), check });
+{
 
-  const out = { video, specHash: hash(path.join(work, 'spec.json')), formatIssues, results, loudness: L, asrWords: asr.length, captionErrors: errs };
-  fs.writeFileSync(path.join(work, 'check.json'), JSON.stringify(out, null, 1));
+  const out = { video, specHash: hash(path.join(work, 'spec.json')), results, loudness: L, asrWords: asr.length, captionErrors: errs };
+  fs.writeFileSync(path.join(work, draft ? 'check.draft.json' : 'check.json'), JSON.stringify(out, null, 1));
   for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.id.padEnd(14)} ${r.detail}`);
   const ok = results.every((r) => r.pass);
   console.log(ok ? '\nALL CHECKS PASS' : '\nSOME CHECKS FAIL');
   process.exit(ok ? 0 : 1);
-})();
+}
+})().catch((e) => { console.error(e); process.exit(2); });

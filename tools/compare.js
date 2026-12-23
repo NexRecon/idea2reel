@@ -24,13 +24,23 @@ function texts(spec) {
   return out.filter(Boolean).map((t) => ({ raw: t, n: norm(t) })).filter((t) => t.n);
 }
 
+const { isLegacy } = require('../src/spec');
 const film = (spec) => spec.versionOf || spec.name;
-const heroSig = (spec) => spec.hero.parts.map((p) => [p.kind, ...[p.r, p.h, p.tube, ...(p.size || [])].filter((v) => v != null).map((v) => Math.round(v * 10))].join(':')).sort();
+const heroSig = (spec) => (spec.hero.parts || []).map((p) => [p.kind, ...[p.r, p.h, p.tube, ...(p.size || [])].filter((v) => v != null).map((v) => Math.round(v * 10))].join(':')).sort();
 function jaccard(a, b) {
   const m = new Map(); a.forEach((x) => m.set(x, (m.get(x) || 0) + 1));
+  if (!a.length || !b.length) return 0;
   let inter = 0; b.forEach((x) => { if (m.get(x) > 0) { inter++; m.set(x, m.get(x) - 1); } });
   return inter / (a.length + b.length - inter);
 }
+
+// python functions of an idea file, as sets of their longer lines: a whole scene must never be reused
+function functions(spec) {
+  const f = path.join(ROOT, 'ideas', `${film(spec)}.py`), out = new Map(); if (!fs.existsSync(f)) return out;
+  for (const part of fs.readFileSync(f, 'utf8').split(/^(?=def )/m).slice(1)) { const L = new Set(part.split('\n').slice(1).map((l) => l.trim()).filter((l) => l.length > 25 && !l.startsWith('#') && !l.startsWith('"'))); if (L.size >= 4) out.set(part.match(/^def (\w+)/)[1], L); }
+  return out;
+}
+const copied = (a, b) => [...a].filter((l) => b.has(l)).length / Math.min(a.size, b.size);
 
 // 64-bit difference hashes of one frame per second
 function frameHashes(video) {
@@ -64,6 +74,13 @@ function compare(files) {
     if (norm(A.spec.hero.object) === norm(B.spec.hero.object)) fails.push(`${pair}: same hero object "${A.spec.hero.object}"`);
     const sim = jaccard(A.sig, B.sig);
     if (sim >= 0.5) fails.push(`${pair}: hero shapes ${Math.round(sim * 100)}% identical`);
+    if (!isLegacy(A.spec) || !isLegacy(B.spec)) {
+      const m = A.spec.music, k = B.spec.music;
+      if (m.root === k.root && m.mode === k.mode) fails.push(`${pair}: music in the same key (root ${m.root} ${m.mode})`);
+      if (Math.abs(m.bpm - k.bpm) < 3) fails.push(`${pair}: music at almost the same tempo (${m.bpm} / ${k.bpm})`);
+      if (m.lead && m.lead === k.lead && m.drums === k.drums) fails.push(`${pair}: same lead instrument and rhythm (${m.lead}, ${m.drums})`);
+      for (const [f, a] of functions(A.spec)) for (const [g, b] of functions(B.spec)) { const s = copied(a, b); if (s > 0.4) fails.push(`${pair}: scene code ${f}() is ${Math.round(s * 100)}% copied from ${g}(); shared parts belong in cycles/, scenes are new`); }
+    }
     if (A.order === B.order) fails.push(`${pair}: same scene order (${A.order})`);
     if (A.video && B.video) {
       const ha = frameHashes(A.video), hb = frameHashes(B.video);
@@ -78,10 +95,10 @@ function compare(files) {
 if (require.main === module) {
   // self-check: identical specs must fail on text, hero and order
   const dir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'cmp-'));
-  const s = { name: 'zz-a', title: 'Zed', hero: { object: 'cube', parts: [{ kind: 'box', size: [1, 1, 1] }] }, beats: [{ scene: 'hook', chapter: 'Go', lines: [{ text: 'Hello there' }] }] };
+  const s = { name: 'zz-a', title: 'Zed', music: { bpm: 100, root: 1, mode: 'major' }, hero: { object: 'cube', parts: [{ kind: 'box', size: [1, 1, 1] }] }, beats: [{ scene: 'hook', chapter: 'Go', lines: [{ text: 'Hello there' }] }] };
   fs.writeFileSync(`${dir}/a.json`, JSON.stringify(s)); fs.writeFileSync(`${dir}/b.json`, JSON.stringify({ ...s, name: 'zz-b' }));
   const self = compare([`${dir}/a.json`, `${dir}/b.json`]).fails;
-  if (!(self.some((f) => /both show/.test(f)) && self.some((f) => /hero object/.test(f)) && self.some((f) => /scene order/.test(f)))) { console.error('compare self-check failed', self); process.exit(2); }
+  if (!(self.some((f) => /both show/.test(f)) && self.some((f) => /hero object/.test(f)) && self.some((f) => /scene order/.test(f)) && self.some((f) => /same key/.test(f)))) { console.error('compare self-check failed', self); process.exit(2); }
 
   const args = process.argv.slice(2);
   const files = args.length ? args : fs.readdirSync(path.join(ROOT, 'ideas')).filter((f) => f.endsWith('.json')).map((f) => path.join(ROOT, 'ideas', f));

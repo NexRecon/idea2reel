@@ -1,5 +1,5 @@
 """Study planner (وقتي): a detailed hourglass on a study desk at dusk, for the final Cycles render. One function per scene."""
-from kit import *
+from reel import *
 
 def hourglass(loc, s=1):
     C = bpy.data.collections.new('hourglass'); w = wood('walnut', '#7A3B20', '#2E120A'); br = brass()
@@ -21,15 +21,6 @@ def hourglass(loc, s=1):
     lathe('stream', [(.011, .80), (.013, 1.14)], sand, 16, coll=C)
     return place(C, loc, s=s)
 
-def book(size, color, loc, rz=0, up=False, coll=None):
-    """Lying book (or standing when up): two boards, a rounded spine with ribs, a block of pages."""
-    W, D, H = size; R = bpy.data.objects.new('book', None); (coll or bpy.context.scene.collection).objects.link(R)
-    c = mat('cover'+color, color, .42, bump=.12, bscale=120, sheen=.1); pg = mat('pages', '#F3E6CC', .7, bump=.5, bscale=16, stretch=(.2, .2, 9))
-    P = [box('cv', (W, D, .035), .010, c, coll), box('cv', (W, D, .035), .010, c, coll), box('pg', (W-.05, D-.07, H-.06), .006, pg, coll, 2), box('sp', (W, .05, H), .022, c, coll, 4)]
-    P[0].location.z = H-.0175; P[1].location.z = .0175; P[2].location = (0, .01, H/2); P[3].location = (0, -D/2+.01, H/2)
-    for x in (-.36, .36): o = box('rib', (.035, .058, H*.99), .012, brass(), coll); o.location = (x*W, -D/2+.008, H/2); P.append(o)
-    for o in P: o.parent = R
-    R.location = loc; R.rotation_euler = (0, pi/2 if up else 0, rz); return R
 
 def pencil(loc, rot, color, L=1.5):
     r = .045; R = bpy.data.objects.new('pencil', None); bpy.context.scene.collection.objects.link(R)
@@ -47,17 +38,16 @@ def reveal(ctx):
     box('wall', (14, .3, 12), .02, room).location = (0, 6.2, 3)
     rnd = random.Random(12); cols = ['#E2452F', '#EE9B4C', '#F8F0DA', '#6E8FE8', '#2A9A8A', '#B8324A', '#F0C35A', '#43306E']
     LB = bpy.data.collections.new('shelfbooks'); bpy.context.scene.collection.children.link(LB)
-    for r in range(5):
-        z = .35 + r*1.12; box('shelf', (8, 1.0, .09), .02, case).location = (0, 5.3, z)
-        area((0, 4.95, z+1.0), (0, 5.4, z), 4.6, 16, '#FFC07A', .12)
+    def books(r, z):
         x = -3
         while x < 3:
             if rnd.random() < .10: x += rnd.uniform(.15, .5); continue
             t, h = rnd.uniform(.09, .20), rnd.uniform(.62, .92); c = rnd.choice(cols)
-            o = box('b', (t, .62, h), .014, mat('spine'+c, c, .45, coat=.2), LB, 2); o.location = (x+t/2, 5.2 + rnd.uniform(-.05, .05), z+.045+h/2)
+            o = box('b', (t, .62, h), .014, mat('spine'+c, c, .45, coat=.2), LB, 2); o.location = (x+t/2, 5.2 + rnd.uniform(-.05, .05), z+h/2)
             if rnd.random() < .12: o.rotation_euler = (0, .16, 0); x += .1
             band = box('bd', (t*1.01, .625, .03), .004, brass(), LB, 1); band.location = (0, 0, h*.3); band.parent = o
             x += t + .012
+    shelves(5.3, 5, case, books)
     # middle: books carrying the hourglass, a desk lamp, a cup of pencils
     book((1.75, 1.25, .24), '#6E8FE8', (0, 1.15, 0), .10); book((1.55, 1.12, .20), '#E2452F', (.03, 1.15, .24), -.08)
     hourglass((0, 1.12, .44), 1.0)

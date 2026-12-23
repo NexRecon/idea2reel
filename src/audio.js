@@ -1,9 +1,10 @@
-// Sound: original procedural music (about 123 BPM), synthesized sound effects placed on scene events,
+// Sound: original procedural music (tempo, key, instruments and rhythm per idea), synthesized sound effects placed on scene events,
 // music ducked under the voice and dropped to near silence before the reveal, then loudness-normalised.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { writeWav } = require('./tts');
+const { HIT, strike } = require('./materials');
 
 const SR = 48000;
 let R0 = Math.random; // replaced by a seeded generator per mix (deterministic output)
@@ -87,8 +88,50 @@ function pluck(buf, at, midi, g) {
   }
 }
 
+// lead instruments: [partial, level, decay] sums; string is a plucked string (Karplus-Strong)
+const LEAD = {
+  bell: [[1, 0.6, 3.2], [2.76, 0.35, 5], [5.4, 0.16, 8]], marimba: [[1, 0.9, 9], [3.93, 0.28, 22], [9.2, 0.08, 40]], keys: [[1, 0.7, 4.5], [2, 0.3, 6], [3, 0.12, 9], [14, 0.05, 30]],
+};
+function leadNote(kind, buf, at, midi, g, r) {
+  if (kind === 'pluck') return pluck(buf, at, midi, g);
+  const f = mtof(midi), n = Math.min(Math.round(SR * 0.9), buf.length - at);
+  if (kind === 'string') {
+    const N = Math.max(2, Math.round(SR / f)), d = Float32Array.from({ length: N }, () => r() * 2 - 1);
+    for (let i = 0; i < n; i++) { const k = i % N, y = d[k]; d[k] = 0.4975 * (d[k] + d[(k + 1) % N]); buf[at + i] += g * 1.1 * y * Math.min(1, (n - i) / 2000); }
+    return;
+  }
+  for (let i = 0; i < n; i++) { const t = i / SR; let s = 0; for (const [k, l, dc] of LEAD[kind]) s += l * Math.sin(2 * Math.PI * f * k * t) * Math.exp(-dc * t); buf[at + i] += g * s * Math.min(1, i / 60, (n - i) / 2000); }
+}
+function tom(buf, at, g, f) { const n = Math.round(SR * 0.3); let ph = 0; for (let i = 0; i < n && at + i < buf.length; i++) { const t = i / SR; ph += (2 * Math.PI * f * (1 + 0.5 * Math.exp(-t * 40))) / SR; buf[at + i] += g * Math.sin(ph) * Math.exp(-t * 14); } }
+
+// Rhythms: 16 steps per bar. k kick, c clap, h hat, o open hat, t low hand drum, T high hand drum. swing delays every second step.
+const DRUMS = {
+  half: { k: 'x.........x.....', c: '........x.......', h: 'x.x.x.x.x.x.x.xx' },
+  shuffle: { k: 'x.....x...x.....', c: '....x.......x...', h: 'x..xx..xx..xx..x', swing: 0.3 },
+  break: { k: 'x..x......x..x..', c: '....x.......x..x', h: 'x.xxx.x.x.xxx.x.' },
+  hand: { k: 'x...............', t: 'x..x..x...x..x..', T: '....x..x....x.xx', h: '..x...x...x...x.' },
+  soft: { k: 'x.......x.......', h: '..x...x...x...xx', o: '..............x.' },
+};
+const BASS = { long: [[0, 15, 0]], walk: [[0, 3.6, 0], [4, 3.6, 7], [8, 3.6, 12], [12, 3.6, 7]], bounce: [[2, 1.6, 0], [6, 1.6, 0], [10, 1.6, 12], [14, 1.6, 7]] };
+
 // ---------- sound effects ----------
-function sfx(type, buf, at, g, r) {
+function sfx(type, buf, at, g, r, size = 1) {
+  if (HIT[type]) return strike(type, buf, Math.max(0, at), g * 0.8, size, r, SR);
+  if (type === 'rush' || type === 'pass') { // rush: air gathers until the cut, then opens. pass: something big goes by the lens
+    const n = Math.round(SR * (type === 'rush' ? 0.8 : 0.5)), bp = new Biquad('bp'), mid = type === 'rush' ? 0.55 : 0.5;
+    for (let i = 0; i < n; i++) {
+      const j = at - Math.round(n * mid) + i; if (j < 0 || j >= buf.length) continue;
+      const t = i / n, x = t < mid ? t / mid : 1 - (t - mid) / (1 - mid);
+      if (i % 32 === 0) bp.set(type === 'rush' ? 140 + 1500 * x ** 3 : 900 - 620 * t, 0.9);
+      buf[j] += g * bp.run(r() * 2 - 1) * x ** (type === 'rush' ? 2.5 : 1.6) * 3.4;
+    }
+  } else if (type === 'chime' || type === 'shimmer') { // two notes answering each other; or a cloud of tiny bells rising with the light
+    const k = type === 'chime' ? 2 : 14, f0 = 880 * (0.9 + 0.2 * r());
+    for (let q = 0; q < k; q++) {
+      const a = Math.max(0, at + Math.round(SR * (type === 'chime' ? q * 0.07 : -0.25 + (q / k) * 0.5))), f = type === 'chime' ? f0 * (q ? 1.5 : 1) : f0 * (1.5 + q * 0.42);
+      for (let i = 0; i < SR * 0.5 && a + i < buf.length; i++) buf[a + i] += (g / Math.sqrt(k)) * 0.7 * Math.sin((2 * Math.PI * f * i) / SR) * Math.exp((-9 * i) / SR) * Math.min(1, i / 60);
+    }
+  } else
   if (type === 'whoosh') {
     const n = Math.round(SR * 0.55), bp = new Biquad('bp');
     for (let i = 0; i < n; i++) {
@@ -129,7 +172,8 @@ function sfx(type, buf, at, g, r) {
 }
 
 // music arrangement per scene: how full the band is (0 silent .. 3 full)
-const DENSITY = { hook: 1, name: 3, blocks: 2, assemble: 3, multiply: 3, timeline: 3, wireframe: 2, question: 1, wall: 2, reveal: 3, fall: 3, prompt: 1 };
+const DENSITY = { // scenes of the old ideas; new ones say `energy` in the spec
+  hook: 1, name: 3, blocks: 2, assemble: 3, multiply: 3, timeline: 3, wireframe: 2, question: 1, wall: 2, reveal: 3, fall: 3, prompt: 1 };
 
 function music(tl, spec) {
   R0 = rng((spec.music && spec.music.seed) || 7);
@@ -142,23 +186,37 @@ function music(tl, spec) {
   const triad = (d) => (minor ? [0, 3, 7] : [0, 4, 7]).map((x) => x + d);
   const n = Math.ceil(tl.duration * SR);
   const L = new Float32Array(n), R = new Float32Array(n), drums = new Float32Array(n), bass = new Float32Array(n), lead = new Float32Array(n);
-  const reveal = tl.beats.find((b) => b.scene === 'reveal');
-  const densityAt = (t) => { let d = 1; for (const b of tl.beats) if (t >= b.t0) d = DENSITY[b.scene] ?? 2; return d; };
+  const reveal = tl.beats.find((b) => b.reveal || b.scene === 'reveal');
+  const densityAt = (t) => { let d = 1; for (const b of tl.beats) if (t >= b.t0) d = b.energy ?? DENSITY[b.scene] ?? 2; return d; };
   const bars = Math.ceil(tl.duration / (beat * 4));
-  const arp = [0, 7, 12, 7, 3, 7, 12, 15].map((x) => (minor ? x : x === 3 ? 4 : x === 15 ? 16 : x));
+  const tones = minor ? [0, 3, 7, 12, 15, 19] : [0, 4, 7, 12, 16, 19];
+  const arp = m.lead ? Array.from({ length: 16 }, (_, i) => (i % 8 === 0 ? 0 : r() < 0.28 ? null : tones[Math.floor(r() * tones.length)])) // this idea's own melody pattern
+    : [0, 7, 12, 7, 3, 7, 12, 15].map((x) => (minor ? x : x === 3 ? 4 : x === 15 ? 16 : x));
+  const kit = DRUMS[m.drums], line = BASS[m.bass], step = beat / 4;
+  const octave = { bell: 48, marimba: 36, keys: 36, string: 24 }[m.lead] ?? 36, air = m.pad === 'air';
   for (let bar = 0; bar < bars; bar++) {
     const deg = prog[bar % 4];
     const tb = bar * 4 * beat;
     const dens = densityAt(tb + 0.01);
-    padChord(L, R, Math.round(tb * SR), beat * 4 + 0.3, triad(deg).map((x) => x + root + 24), dens >= 2 ? 0.16 : 0.2, dens >= 3 ? 2200 : 1100);
+    padChord(L, R, Math.round(tb * SR), beat * 4 + 0.3, triad(deg).map((x) => x + root + (air ? 36 : 24)), (dens >= 2 ? 0.16 : 0.2) * (air ? 0.7 : 1), (dens >= 3 ? 2200 : 1100) * (air ? 1.8 : m.pad === 'organ' ? 0.6 : 1));
+    if (kit) for (let s = 0; s < 16; s++) {
+      const t = tb + (s + (s % 2 ? kit.swing || 0 : 0)) * step, at = Math.round(t * SR), d = densityAt(t), on = (k) => kit[k]?.[s] === 'x';
+      if (d >= 2 && on('k')) kick(drums, at, 0.85);
+      if (d >= 3 && on('c')) clap(drums, at, 0.33, r);
+      if (d >= 2 && on('h')) hat(drums, at, s % 4 ? 0.09 : 0.14, r);
+      if (d >= 3 && on('o')) hat(drums, at, 0.13, r, true);
+      if (d >= 1 && on('t')) tom(drums, at, 0.34, 96); if (d >= 2 && on('T')) tom(drums, at, 0.22, 168);
+    }
+    if (line) for (const [s, len, iv] of line) { const t = tb + s * step; if (densityAt(t) >= 2) bassNote(bass, Math.round(t * SR), len * step - 0.02, root + deg + iv, 0.4); }
+    if (m.lead) for (let s = 0; s < 16; s++) { const t = tb + s * step, d = densityAt(t), x = arp[(s + (bar % 2) * 5) % 16]; if (x !== null && (d >= 3 || (d >= 1 && s % 2 === 0))) leadNote(m.lead, lead, Math.round(t * SR), root + octave + deg + x, d >= 3 ? 0.12 : 0.09, r); }
     for (let b = 0; b < 4; b++) {
       const t = tb + b * beat, at = Math.round(t * SR);
       const d = densityAt(t);
-      if (d >= 2) kick(drums, at, 0.9);
-      if (d >= 3 && (b === 1 || b === 3)) clap(drums, at, 0.35, r);
-      for (let s = 0; s < 2; s++) if (d >= 2) hat(drums, at + Math.round(s * beat * SR / 2), s ? 0.16 : 0.08, r, d >= 3 && s === 1 && b === 3);
-      if (d >= 2) for (let s = 0; s < 2; s++) bassNote(bass, at + Math.round(s * beat * SR / 2), beat / 2 - 0.02, root + deg + (s && d >= 3 ? 12 : 0), 0.42);
-      if (d >= 1) for (let s = 0; s < 4; s++) if (d >= 3 || s % 2 === 0) pluck(lead, at + Math.round(s * beat * SR / 4), root + 36 + deg + arp[(b * 4 + s) % 8], d >= 3 ? 0.11 : 0.08);
+      if (!kit && d >= 2) kick(drums, at, 0.9);
+      if (!kit && d >= 3 && (b === 1 || b === 3)) clap(drums, at, 0.35, r);
+      if (!kit) for (let s = 0; s < 2; s++) if (d >= 2) hat(drums, at + Math.round(s * beat * SR / 2), s ? 0.16 : 0.08, r, d >= 3 && s === 1 && b === 3);
+      if (!line && d >= 2) for (let s = 0; s < 2; s++) bassNote(bass, at + Math.round(s * beat * SR / 2), beat / 2 - 0.02, root + deg + (s && d >= 3 ? 12 : 0), 0.42);
+      if (!m.lead && d >= 1) for (let s = 0; s < 4; s++) if (d >= 3 || s % 2 === 0) pluck(lead, at + Math.round(s * beat * SR / 4), root + 36 + deg + arp[(b * 4 + s) % 8], d >= 3 ? 0.11 : 0.08);
     }
   }
   // sidechain pump from the kick grid + mix
@@ -205,15 +263,22 @@ function mixAudio(tl, spec, events, workDir) {
   const fx = new Float32Array(n), r = rng(11);
   const evs = [...events];
   if (reveal) evs.push({ t: reveal.t0 - 0.02, type: 'riser', gain: 0.5 }, { t: reveal.t0 + 0.02, type: 'hit', gain: 1.1 });
-  for (const ev of evs) sfx(ev.type, fx, Math.round(ev.t * SR), (ev.gain ?? 1) * ({ whoosh: 0.32, hit: 0.75, pop: 0.35, tick: 0.25, riser: 0.4 }[ev.type] || 0.3), r);
+  const LEVEL = { whoosh: 0.32, hit: 0.75, pop: 0.35, tick: 0.25, riser: 0.4, rush: 0.4, pass: 0.4, chime: 0.3, shimmer: 0.32 }, unknown = evs.filter((e) => !LEVEL[e.type] && !HIT[e.type]);
+  if (unknown.length) throw new Error(`no sound called "${unknown[0].type}"; use ${[...Object.keys(HIT), ...Object.keys(LEVEL)].join(', ')}`);
+  for (const ev of evs) sfx(ev.type, fx, Math.round(ev.t * SR), (ev.gain ?? 1) * (LEVEL[ev.type] || 0.5), r, ev.size);
   const L = new Float32Array(n), Rr = new Float32Array(n);
   const vg = 1.0 / Math.max(vpk * 2.2, 1e-3) * 0.45;
+  // the voice stays at least 10 dB above the music while someone speaks (the standard asks for 8)
+  const duckAt = (i) => dbToGain(-11 * Math.min(1, env[i] / (vpk * 0.25)));
+  let pv = 0, pm = 0; for (let i = 0; i < n; i += 4) if (env[i] > vpk * 0.15) { const d = duckAt(i) * 0.22; pv += ((voice[i] || 0) * vg) ** 2; pm += ((mus[0][i] * d) ** 2 + (mus[1][i] * d) ** 2) / 2; }
+  const over = 10 * Math.log10(pv / Math.max(pm, 1e-12)), mg = 0.22 * dbToGain(Math.min(0, over - 10));
+  fs.writeFileSync(path.join(workDir, 'mix.json'), JSON.stringify({ voiceOverMusic: Math.max(over, 10), events: evs.map(({ t, type }) => ({ t, type })) }));
   for (let i = 0; i < n; i++) {
-    const duck = dbToGain(-11 * Math.min(1, env[i] / (vpk * 0.25)));
+    const duck = duckAt(i);
     const v = (voice[i] || 0) * vg;
     const f = fx[i] * 0.8 * dbToGain(-14 * Math.min(1, env[i] / (vpk * 0.15))); // effects step back while someone speaks, or they hide word endings
-    L[i] = v + mus[0][i] * 0.22 * duck + f;
-    Rr[i] = v + mus[1][i] * 0.22 * duck + f;
+    L[i] = v + mus[0][i] * mg * duck + f;
+    Rr[i] = v + mus[1][i] * mg * duck + f;
   }
   const inter = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { inter[2 * i] = L[i]; inter[2 * i + 1] = Rr[i]; }
@@ -249,4 +314,4 @@ function measureLoudness(file) {
   return { I: parseFloat(sum.match(/I:\s+(-?[\d.]+) LUFS/)[1]), TP: parseFloat(sum.match(/Peak:\s+(-?[\d.]+|-inf) dBFS/)[1]) };
 }
 
-module.exports = { mixAudio, measureLoudness };
+module.exports = { mixAudio, measureLoudness, music, sfx };

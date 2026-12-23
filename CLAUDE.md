@@ -1,15 +1,14 @@
 # idea2reel
 
-Idea -> 1080x1920 30-45 s promo video, rendered from code (Three.js in headless Chromium, ffmpeg). `/reel <idea>` is the entry point: see `.claude/skills/reel/SKILL.md` (it holds the content rules: every idea gets its own script, hero, scenes and scene order).
+Idea -> 1080x1920 30-45 s promo video, rendered from code (Blender Cycles, captions in headless Chromium, ffmpeg). `/reel <idea>` is the entry point: see `.claude/skills/reel/SKILL.md` (it holds the content rules: every idea gets its own script, hero, scenes and scene order).
 
-- `src/cli.js` spec -> `src/timeline.js` (voice first, word timings) -> `src/render.js` + `src/render/` (frames) -> `src/audio.js` (music, SFX, mix) -> `out/<name>.mp4`.
-- `ideas/*.json` specs, validated by `src/spec.js`. Scenes live in `src/render/scenes.js` (`SCENES` map).
-- Checks: `npm run check -- <video>` (format, frames, loudness, speech, caption sync, safe area, Arabic) and `npm run compare` (no shared sentences/heroes/scene order between ideas). Never weaken a check to make it pass.
-- Drafts: `--draft` (540x960). Look at frames: `npm run look -- <video> build/<name>/timeline.json`.
-- Two modes: `--draft` (Three.js, 540x960: timing and motion) and `--final` (Blender Cycles: `src/final.js` -> `cycles/render.py`, models per idea in `ideas/<name>.py`). Final refuses to start until `npm run check` passed on that spec's draft (only the draft's size may fail). Every frame is saved in `build/<name>/frames/`; the same command resumes. `--excerpt 5` renders only the opening.
-- `--draft --blender`: low-quality draft of the real Blender scenes (use it when all scenes of the idea exist in `ideas/<name>.py`).
+- `src/cli.js` spec -> `src/timeline.js` (layout; voices and word times in `tts.js` + `align.js`) -> `src/final.js` + `cycles/render.py` (Blender frames, scenes in `ideas/<name>.py`) -> `src/render/` (captions, HUD) -> `src/audio.js` + `materials.js` -> `out/<name>.mp4`.
+- `ideas/<name>.json` = spec, `ideas/<name>.py` = its Blender scenes. `src/spec.js` enforces the measurable part of `.claude/skills/reel/QUALITY.md`; five older ideas are listed there as LEGACY (old fixed scenes, Three.js fallback in `src/render/scenes.js`).
+- `cycles/`: `kit.py` (render setup, modelling, 3D text, animation), `sets.py` (materials, light, sets, props), `motion.py` (camera, joins, weight, particles); ideas do `from reel import *`. `npm run -s parts` lists them. Tools, not templates: colours are arguments, no whole scenes.
+- `npm run reel -- <spec>`: no flag = final (Blender, needs a checked draft of exactly this version, resumes), `--draft` = fast mode (same scenes, half size), `npm run stills -- <spec>` = one picture per scene with a report.
+- Checks: `npm run check -- <video>`, `npm run compare`, `npm run look -- <video> <timeline>`, `npm test` (sound, checks, joins; about 10 s). Never weaken a check to make it pass. New kind of mistake: add it to `LESSONS.md` with its check.
+- Single frames: `.venv-bpy/bin/python cycles/still.py <spec> build/<name>/timeline.json 50 32 <frames>`; flicker: `cycles/noise.py`.
+- `src/tts.js`, `src/align.js` and `tools/asr.py` are the voice cache key: editing them makes new voices and moves every scene.
 - Everything on GitHub is written in English (Arabic only as spoken/displayed content and test data).
-- Cycles stills: `.venv-bpy/bin/python cycles/still.py <spec> build/<name>/timeline.json 50 32 <frames>`; flicker: `cycles/noise.py`.
-- `src/timeline.js`, `src/tts.js` and `tools/asr.py` are part of the voice cache key: editing them regenerates every voice line and shifts timing.
 - Never write API keys to files; never draw real brand logos (only exception: the official SAIC logo file in `ideas/saic.py`, used unchanged, git-ignored); `reference/` is private and git-ignored.
 - `PROGRESS.md` is the improvement log.

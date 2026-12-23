@@ -1,5 +1,5 @@
 """Water bottle (Aquin): the detailed hero and its sets for the final Cycles render. One function per scene."""
-from kit import *
+from reel import *
 
 DIVE = .34   # seconds the camera takes to rush into the bottle at the end of a shot
 BIG = 1.12   # bottle scale in the name scene
@@ -109,8 +109,6 @@ def wrap(o, z0):
 
 def star(): return bottle('aquin', wet=2600, level=1.52, power=2.2)
 
-def ball(r, m, loc):
-    o = scatter_mesh('ball', [Matrix.Scale(r, 4)], m, sub=5); o.location = loc; return o
 
 def glow_on_words(ctx):
     """The ring breathes, and answers every spoken word."""
@@ -121,16 +119,6 @@ def dive(k, L, T, base, s, focus, fstop, raw=False):
     e = k if raw else ease_in(k); B = Vector(base)
     return (L.lerp(B + Vector((0, -1.02, 1.36))*s, e), T.lerp(B + Vector((0, 0, 1.34))*s, clamp(e*1.8)), 0, focus.lerp(B + Vector((0, -.43, 1.34))*s, e), lerp(fstop, 1.2, e))
 
-def leaf(m, L, W, bend, seed=0):
-    v, f, n, k = [], [], 24, 8
-    for i in range(n+1):
-        t = i/n; w = W * sin(pi*t**.8)**.9 + .002; a = bend*t
-        c = Vector((0, L*sin(a)/max(bend,.01), -L*(1-cos(a))/max(bend,.01)))
-        for j in range(k+1):
-            u = j/k*2-1; v.append(c + Vector((u*w, 0, abs(u)**1.5*w*.35 + .012*sin(t*40)*abs(u)*w*4)))
-    for i in range(n):
-        for j in range(k): p = i*(k+1)+j; f.append((p, p+1, p+k+2, p+k+1))
-    o = mesh('leaf', v, f, m); s = o.modifiers.new('s', 'SOLIDIFY'); s.thickness = .008; return o
 
 def orange_half(loc, r, rot, seed=0):
     peel = mat('peel', '#FF7A10', .32, coat=.3, sss=.2, bump=.35, bscale=60)
@@ -147,24 +135,6 @@ def orange_half(loc, r, rot, seed=0):
     for o in P: o.parent = root
     root.location = loc; root.rotation_euler = rot; return root
 
-def tumbler(loc, r=.36, h=.95, level=.66, seed=3):
-    fac = lambda a, rr, z: -.016*abs(sin(a*7)) * min(1, max(0, (.42-z)/.1)) if rr > r*.95 else 0
-    C = bpy.data.collections.new('tumbler'); rnd = random.Random(seed)
-    lathe('tg', [(0,0),(r*.98,0,.05),(r,.1),(r*1.06,h,.012),(r*1.06-.03,h,.012),(r-.035,.12,.05),(0,.09)], clear(), 252, fac, C, 8)
-    lathe('tw', [(0,.092),(r-.06,.092,.03),(r-.034,.15)] + [(r-.034 + .06*(level-.15)*r, level), (0, level-.006)], water(), 128, coll=C)
-    for i in range(5):
-        o = box('ice', (.24,.24,.24), .035, mat('ice', '#EAF8FF', .06, trans=1, ior=1.31, bump=.5, bscale=9), C, 4)
-        o.location = (rnd.uniform(-.13,.13), rnd.uniform(-.13,.13), level-.05 + (i-2)*.13 if i > 1 else level-.1+i*.05); o.rotation_euler = [rnd.uniform(0,3) for _ in range(3)]
-    card(C, r+.03, .1, level, 1.0)
-    return place(C, loc)
-
-def droplets(n, xr, yr, z, smax, seed=2, avoid=()):
-    rnd = random.Random(seed); it = []
-    while len(it) < n:
-        x, y = rnd.uniform(*xr), rnd.uniform(*yr); s = min(smax, .008*rnd.paretovariate(1.1))
-        if any((x-a)**2+(y-b)**2 < c*c for a, b, c in avoid): continue
-        it.append(Matrix.Translation((x, y, z)) @ Matrix.Diagonal((s*rnd.uniform(.8,1.3), s*rnd.uniform(.8,1.3), s*.42, 1)))
-    scatter_mesh('puddle', it, water(), None, 2)
 
 def hook(ctx):
     world('#FFB08A', '#3A0A0A', .35)
@@ -177,15 +147,7 @@ def hook(ctx):
     droplets(260, (-1.0,1.0), (-1.0,.6), -.032, .05, avoid=[(0,0,.45)])
     droplets(500, (-2.4,2.4), (-2.6,1.2), -.16, .07, 5, avoid=[(0,0,1.1)])
     # fluted wall in the chapter red, with a warm back-lit round window
-    wall = mat('wall', '#D8331F', .42, coat=.25, bump=.05, bscale=60)
-    v, f, N = [], [], 1600
-    for i in range(N+1):
-        x = -4.5 + 9*i/N; y = 2.3 - .10*abs(sin(x*pi/.26))**.6
-        v += [(x, y, -.2), (x, y, 6)]
-    for i in range(N): f.append((2*i, 2*i+1, 2*i+3, 2*i+2))
-    mesh('wall', v, f, wall)
-    o = lathe('window', [(0,0),(1.12,0)], glow_gradient('sun', '#F07A3A', '#FFE2B4', 1.0, 2.9, 1.0, lamp=True), 200); o.rotation_euler = (pi/2,0,0); o.location = (.30, 2.12, 1.75)
-    o = lathe('frame', [(1.12,-.04),(1.12,.13,.02),(1.19,.16,.03),(1.26,.13,.03),(1.26,-.04)], mat('brass'), 200, seg=8); o.rotation_euler = (pi/2,0,0); o.location = (.30, 2.16, 1.75)
+    fluted(2.3, '#D8331F'); round_window(.30, 2.12, 1.75, 1.12, '#FFE2B4', '#F07A3A', 1.0)
     # props: glass of iced water, oranges, pebbles, leaves
     tumbler((.90, .62, -.16), r=.33)
     orange_half((-.92, -.02, .13), .31, (1.05, .35, .3)); orange_half((-1.12, .62, .10), .30, (pi, 0, 0))
@@ -201,8 +163,7 @@ def hook(ctx):
     for x, y, z, r in ((-1.22,-2.1,2.72,(-.5,.2,-2.0)), (-.98,-2.2,3.0,(-.3,.1,-2.6)), (1.05,-2.3,.42,(.9,.2,.9))):  # foreground, out of focus
         o = leaf(gr, 1.0, .17, .8); o.location = (x, y, z); o.rotation_euler = r
     # studio light: big soft key left, thin rim strips, warm top, cool ring bounce
-    area((-3.2,-2.6,3.6), (0,0,1.2), 1.5, 230, '#FFF4EA', 3.2); area((2.9,-.4,2.2), (0,0,1.2), .35, 170, '#FFD0A8', 3.4)
-    area((-2.3,1.5,2.4), (0,0,1.3), .3, 130, '#FFE8DC', 3.0); area((.3,.3,5.2), (0,.6,0), 2.4, 160, '#FFC79A')
+    studio()
     cam = camera((0, -6.6, 1.75), (0, 0, 1.17), 66)
     t0, t1, W = ctx.t0, ctx.t1, ctx.words
     animate(b, 'rotation_euler', lambda t: (0, 0, .16 - .55*(1 - ease_out(prog(t, t0, t1 - DIVE)))), ctx.f0, ctx.f1)
@@ -219,19 +180,8 @@ def name(ctx):
     # floor: glossy relief tiles that ripple when the name lands
     tile = mat('tile', rough=.13, coat=1, bump=.05, bscale=5, rvar=.08, vary=['#A81A0E','#8E140A','#B8210F','#7A1008','#A81A0E','#C8371A','#8E140A','#5E0B06'])
     gold = mat('goldtile', '#F0A25A', .18, 1, rvar=.08, bscale=6, bump=.03)
-    P = .30; X = bpy.data.collections.new('x'); T = [box('t', (P-.030, P-.030, .34), .028, m, X, 4).data for m in (tile, gold)]
-    rnd = random.Random(8); C = bpy.data.collections.new('floor'); bpy.context.scene.collection.children.link(C)
-    word = next((w for w in ctx.words if w['key']), ctx.words[-1]); tn = word['t'] - .12  # the name lands as it is spoken
-    def ripple(t, d):
-        k = t - (tn - .05) - d/6.5
-        return 0 if k < 0 else .20*math.exp(-3.4*k)*sin(15*k)*math.exp(-d*.28)
-    for i in range(-14, 15):
-        for j in range(-19, 24):
-            x, y = i*P, j*P; d = math.hypot(x*.62, y)
-            z = .12*math.exp(-((d-1.75)/.26)**2) - .05*math.exp(-((d-1.25)/.3)**2) + .06*math.exp(-((d-2.9)/.3)**2) + rnd.uniform(-.018, .018) - .17
-            if d > 1.2 and rnd.random() < .05: z += rnd.uniform(.03, .09)
-            o = add(T[1 if rnd.random() < .10 else 0], C); o.location = (x, y, z); o.rotation_euler = (rnd.gauss(0, .022), rnd.gauss(0, .022), 0)
-            if d < 4.2: animate(o, 'location', lambda t, x=x, y=y, z=z, d=d: (x, y, z + ripple(t, d)), ctx.f0, ctx.f1)
+    rnd = random.Random(8); word = next((w for w in ctx.words if w['key']), ctx.words[-1]); tn = word['t'] - .12  # the name lands as it is spoken
+    tiles(ctx, rnd, tn - .05, (tile, gold))
     box('grout', (16, 16, .1), .01, mat('grout', '#1A0504', .3)).location = (0, 0, -.36)
     # the set: five thick plaster portals, one behind the other, with warm light hidden in the gaps
     for i, (c, hw, top) in enumerate((('#7E130B', 2.05, 4.75), ('#A61F10', 1.78, 4.30), ('#C93A1B', 1.52, 3.85), ('#E4662F', 1.27, 3.42), ('#F29350', 1.03, 3.02))):
@@ -257,14 +207,7 @@ def name(ctx):
         x0 = tn + i*step
         animate(o, 'location', lambda t, x0=x0: (0, -.25, lerp(-1.35, up, back_out((t-x0)/.42, 1.9))), ctx.f0, ctx.f1)
     # water thrown up by the landing
-    X2 = bpy.data.collections.new('y'); drop = scatter_mesh('d', [Matrix.Identity(4)], water(), X2, 3).data
-    for q in range(150):
-        a = rnd.uniform(0, 2*pi); a = a if sin(a) > -.35 else a + pi; sp = rnd.uniform(.5, 1.5); vz = rnd.uniform(1.6, 3.9); s = min(.05, .010*rnd.paretovariate(1.3))
-        x0, y0, ts = 1.2*cos(a), .9*sin(a) + .3, tn + rnd.uniform(-.04, .16)
-        o = add(drop); o.scale = (s, s, s*1.15)
-        def fly(t, a=a, sp=sp, vz=vz, x0=x0, y0=y0, ts=ts):
-            k = max(0, t-ts); return (x0 + cos(a)*sp*k, y0 + sin(a)*sp*k, -.4 + vz*k - 2.6*k*k if k else -.4)
-        animate(o, 'location', fly, ctx.f0, ctx.f1)
+    splash(ctx, rnd, tn, 1.2, .9, water())
     area((-4.2,-5.0,4.0), (0,-.2,.7), 1.8, 190, '#FBFAFF', 3.0, spread=1.6); area((3.4,-1.0,2.8), (0,.3,.9), .6, 190, '#FFD2B0', 3.6)
     area((0,1.6,5.6), (0,1.0,0), 1.6, 120, '#FFC79A')
     cam = camera((0, -9.6, 2.35), (0, .2, 1.12), 60)

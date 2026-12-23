@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 // idea2reel: spec JSON (written by Claude from a one-sentence idea) -> out/<name>.mp4
-// usage: node src/cli.js ideas/<name>.json [--lang en|ar] [--draft | --final] [--stills 1.5,3,8.2] [--any-length]
-// --draft: fast 540x960 (Three.js). --final: Blender Cycles, only after the draft passed `npm run check`; resumes if interrupted.
-// --draft --blender: the draft from the real Blender scenes at low quality, for ideas whose scenes all exist there.
-// --excerpt 5: only the opening scenes, up to 5 s, as out/<name>.excerpt.mp4.
+// usage: node src/cli.js ideas/<name>.json [--draft | --stills [t1,t2]] [--lang en|ar] [--excerpt 5] [--any-length]
+// (nothing)   the final video: Blender Cycles, 1080x1920. Starts only after the draft passed `npm run check`; resumes if interrupted.
+// --draft     fast mode: the same Blender scenes at half size and few samples, about 0.25 s per frame.
+// --stills    one picture per scene (or at the given seconds) with a measured report of each scene: composition and light are cheap to fix here.
+// --excerpt 5 only the opening scenes, up to 5 s, as out/<name>.excerpt.mp4.
+// Old ideas whose scenes do not all exist in Blender are drawn by Three.js instead (--three forces it).
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -11,8 +13,9 @@ const { buildTimeline } = require('./timeline');
 const { render } = require('./render');
 const { mixAudio } = require('./audio');
 const { isArabic } = require('./text');
-const { validate } = require('./spec');
-const { renderFinal, draftProblem, excerpt } = require('./final');
+const { validate, isLegacy } = require('./spec');
+const { renderFinal, draftProblem, excerpt, ideaFile } = require('./final');
+const { contactSheet } = require('../tools/look');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -31,6 +34,10 @@ async function main() {
   spec.lang = a.lang || spec.lang || (isArabic(JSON.stringify(spec.beats)) ? 'ar' : 'en');
   validate(spec);
   const name = spec.name;
+  const py = ideaFile(spec), source = fs.existsSync(py) ? fs.readFileSync(py, 'utf8') : '';
+  const missing = spec.beats.map((b) => b.scene).filter((x) => !new RegExp(`^def ${x}\\(`, 'm').test(source));
+  if (missing.length && !isLegacy(spec)) throw new Error(`write these scenes in ${path.relative(ROOT, py)} first: ${missing.join(', ')}`);
+  const blender = !a.three && !missing.length, final = blender && !a.draft && !a.stills;
   const draft = !!a.draft || !!a.stills;
   const W = draft ? 540 : 1080, H = draft ? 960 : 1920, fps = 30;
   const clip = a.excerpt ? Number(a.excerpt) : 0;
@@ -39,7 +46,7 @@ async function main() {
   fs.mkdirSync(work, { recursive: true });
   fs.mkdirSync(path.join(ROOT, 'out'), { recursive: true });
 
-  if (a.final) {
+  if (final && !clip) {
     const why = draftProblem(a._[0], path.join(ROOT, 'build', name));
     if (why) throw new Error(`final render refused: ${why}. Run --draft, then npm run check -- out/${name}.draft.mp4`);
   }
@@ -50,6 +57,14 @@ async function main() {
   const { voice, ...tlJson } = tl;
   fs.writeFileSync(path.join(work, 'timeline.json'), JSON.stringify(tlJson, null, 1));
 
+  if (a.stills && blender) { // late enough in each scene that its action has happened, before it starts to leave
+    const at = a.stills === true ? tl.beats.map((b) => b.t0 + (b.t1 - b.t0) * 0.68) : String(a.stills).split(',').map(Number), only = at.map((t) => Math.round(t * fps));
+    const { plates, craft } = await renderFinal({ spec, timeline: tl, fps, work, samples: 16, scale: 50, only });
+    const sheet = contactSheet(only.map((f) => ({ file: `${plates[f]}.png`, tag: `${tl.beats.findLast((b) => b.t0 <= f / fps).scene} ${(f / fps).toFixed(2)}s` })), path.join(work, 'stills'));
+    for (const c of craft) console.log(`      ${c.scene.padEnd(14)} subject ${c.width.map((x) => Math.round(x * 100)).join('/')}% of width, materials ${c.materials.join('+')}, lights ${c.lights}, foreground ${c.foreground ? 'yes' : 'NO'}, background ${c.background ? 'yes' : 'NO'}${c.bare.length ? ', SHARP BOXES ' + c.bare.join(' ') : ''}`);
+    console.log(`look at: ${sheet.map((f) => path.relative(ROOT, f)).join(' ')}`);
+    return;
+  }
   if (a.stills) {
     const times = String(a.stills).split(',').map(Number);
     const rep = await render({ spec, timeline: tl, W, H, fps, draft: true, stills: times.map((t) => Math.round(t * fps)), stillDir: path.join(work, 'stills') });
@@ -59,7 +74,7 @@ async function main() {
 
   console.log(`[2/4] render ${W}x${H} @ ${fps} fps`);
   const video = path.join(work, 'video.mp4');
-  const rep = a.final || a.blender ? await renderFinal({ spec, timeline: tl, fps, work, video, ...(draft && { samples: 8, scale: 50 }) }) : await render({ spec, timeline: tl, W, H, fps, draft, video });
+  const rep = blender ? await renderFinal({ spec, timeline: tl, fps, work, video, ...(draft && { samples: 8, scale: 50 }) }) : await render({ spec, timeline: tl, W, H, fps, draft, video });
   fs.writeFileSync(path.join(work, 'render.json'), JSON.stringify(rep));
   console.log(`      ${rep.frames} frames in ${rep.seconds.toFixed(0)} s on ${rep.mode}`);
   if (rep.errors.length) console.log('      browser errors:', rep.errors.slice(0, 5));

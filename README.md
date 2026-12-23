@@ -12,8 +12,9 @@ Needs Node 22+, ffmpeg, curl, python3 (and optionally `uv`).
 ```
 sudo apt install -y nodejs ffmpeg curl python3 python3-venv
 npm run setup
+npm run setup:final
 ```
-This installs packages, Chromium, fonts, the two voice models and the speech checker (about 1.5 GB).
+The first installs packages, Chromium, fonts, the two voice models and the speech checker (about 1.5 GB); the second Blender for the 3D scenes (about 1 GB).
 
 ## Use
 In Claude Code, inside this folder:
@@ -21,18 +22,18 @@ In Claude Code, inside this folder:
 /reel an app that turns old photos into short stories
 /reel تطبيق يساعد الطلاب على تنظيم وقت الدراسة
 ```
-Claude writes `ideas/<name>.json` (script, scenes, hero, colors), renders, checks and fixes it.
+Claude writes `ideas/<name>.json` (script, shot list) and `ideas/<name>.py` (3D scenes), renders, checks and fixes it.
 
 Without Claude Code, render an existing spec:
 ```
-npm run reel -- ideas/water-bottle.json            # full video
-npm run reel -- ideas/water-bottle.json --draft    # fast 540x960 draft
-npm run reel -- ideas/saic.json --draft --blender   # draft from the real Blender scenes, low quality
-npm run check -- out/water-bottle.mp4              # technical checks
-npm run setup:final                                # once: Blender for final quality (about 1 GB)
-npm run reel -- ideas/water-bottle.json --final    # Blender Cycles; needs a passing draft, resumes if interrupted
+npm run stills -- ideas/<name>.json                # one picture per scene
+npm run reel -- ideas/<name>.json --draft          # fast half-size draft
+npm run check -- out/<name>.draft.mp4              # technical and quality checks
+npm run reel -- ideas/<name>.json                  # final video in Blender Cycles; needs a passing draft, resumes if interrupted
 npm run compare                                    # ideas must not share content
+npm test                                           # self-tests
 ```
+The quality standard every video follows is in `.claude/skills/reel/QUALITY.md`.
 An NVIDIA GPU is used when available; without one it still works, slower.
 Optional: set `ELEVENLABS_API_KEY` in your environment for an ElevenLabs voice.
 

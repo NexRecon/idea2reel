@@ -14,6 +14,7 @@ html, body { margin: 0; background: #000; overflow: hidden; }
   position: absolute; left: 8%; right: 8%; top: 64%; height: 18%;
   display: flex; align-items: flex-start; justify-content: center;
 }
+#shade { position: absolute; background: #000; opacity: 0; filter: blur(calc(var(--u) * 46px)); border-radius: calc(var(--u) * 90px); }
 #capline {
   text-align: center; color: #fff; line-height: 1.12;
   font: 800 calc(var(--u) * 70px) Inter; letter-spacing: -0.02em;
@@ -36,6 +37,7 @@ html[lang=ar] #hl { font-family: Plex, Cairo; }
 </head>
 <body>
 <canvas id="c"></canvas>
+<div id="shade"></div>
 <div id="cap"><div id="capline"></div></div>
 <div class="hud" id="hl"></div>
 <div class="hud" id="hr"></div>

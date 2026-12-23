@@ -3,40 +3,54 @@ name: reel
 description: Turn a one-line product idea into a finished 1080x1920 30-45 s promo video (out/<name>.mp4), English or Arabic. Use when the user types /reel <idea> or asks to make a reel/promo video from an idea.
 ---
 
-# /reel <idea> [--lang en|ar]
+# /reel <idea> [--lang en|ar] [--draft]
 
-You (Claude Code) are the writer and director. The code renders; it needs no other AI service or key.
+You are the writer and director; the code renders, with no other AI service or key.
+**First read [QUALITY.md](QUALITY.md) (the standard) and [LESSONS.md](LESSONS.md) (mistakes never to repeat).** Numbers below (§) are QUALITY.md sections.
+`--draft`: stop after step 6 with the draft. Work alone; ask one short question only if an essential fact is missing.
 
-## Every idea gets completely new content
-Only the style and quality stay the same between videos. For each idea:
-1. Write a new script: its own hook, benefits, question, reveal and call to action. The formula below is a rhythm, not sentences to copy.
-2. Everything shown comes from the idea: hero 3D object, on-screen text, screens, labels, code lines, prompt, colors, music mood.
-3. Choose the scenes that explain this idea best, and their order. Do not use every scene every time. Add a new scene class in `src/render/scenes.js` when the idea needs one.
-4. Write in the language of the idea (Arabic idea -> Arabic reel, unless `--lang`). Arabic is written natively, never translated from English.
-5. Do not invent facts, numbers, prices or customer reviews. If something essential is missing, ask the user one short question; otherwise continue.
-6. No text or object from the reference video or from an earlier idea (anything in `ideas/`) may appear.
+**Everything is new for every idea**: words, hero, sets, colours, scene order, music. Never open another idea's `ideas/*.py` or `*.json` for content. `cycles/` holds tools, not templates.
 
 ## Steps
-1. Write `ideas/<name>.json` (lowercase-dash name). Read 1-2 existing specs only for the format, never for content.
-2. `npm run reel -- ideas/<name>.json --draft` (540x960). Fix spec errors it reports.
-3. `npm run look -- out/<name>.draft.mp4 build/<name>/timeline.json`, then open every `build/<name>/look/sheet-*.jpg` and look: cut-off or overlapping text, empty frames, hero missing, unreadable words.
-4. `npm run check -- out/<name>.draft.mp4` and `npm run compare` (cross-idea originality). Fix and repeat until both pass.
-5. Final quality (Blender Cycles, `--final`) only after step 4 passes, and only for ideas whose scenes all exist in `ideas/<name>.py`; the command says which are missing. Being converted: today all of `saic` and the water bottle opening (hook, name). When every scene exists there, draft with `--draft --blender` so the checks see the real scenes. Otherwise use the full render below.
-6. Full render: `npm run reel -- ideas/<name>.json`, then `npm run check -- out/<name>.mp4`. Tell the user the path.
+1. **Visual idea (§1).** Write three, reject two, keep the strongest: message, hero, change, world. Prefer an idea in which the hero itself changes.
+2. **Script and shot list (§2, §3, §6, §9)** in `ideas/<name>.json` (format below). Language of the idea; Arabic written natively. Only facts from the user or an official source.
+3. **Scenes** in `ideas/<name>.py`: one function per beat (format below). `npm run -s parts` lists every shared material, light, set, prop, motion and sound.
+4. **Stills (§4).** `npm run stills -- ideas/<name>.json`, open every sheet it names and read the report under it. Fix composition, light, detail and materials until each scene could be a poster and each report line is clean (55-80% width, 3+ materials, foreground, background, no sharp boxes). Look at a weak scene alone: `--stills 12.5,13.1`. Do not go on with a scene you would not show.
+5. **Draft (§3, §5, §6, §8).** `npm run reel -- ideas/<name>.json --draft`, then at once `npm run check -- out/<name>.draft.mp4`, `npm run compare`, and `npm run look -- out/<name>.draft.mp4 build/<name>/timeline.json`; open every sheet. Fix and repeat until all pass. Finished frames are reused, so only changed scenes render again.
+6. **Review (§10).** A separate agent scores the draft with [REVIEW.md](REVIEW.md) (give it only the paths). Below 8 anywhere: fix the cause, repeat from step 4 or 5, at most 6 rounds; with `--draft` one round of fixes. Then improve the weakest shot once more.
+7. **Final.** `npm run reel -- ideas/<name>.json` (Blender, about 35 min, resumes; refuses to start unless the draft of exactly this version passed). Check and look again with `out/<name>.mp4`; only failing shots are rendered again.
+8. **Report**: path, scores, what is still below 8 and why. You cannot hear: ask the user to listen once.
 
-## Script rhythm (2-7 words per sentence)
-hook -> big product name -> "It doesn't just X. It Y." (in the idea's own words) -> 3-4 short benefit demos -> a question to the viewer -> reveal -> "No A. No B. Just C." -> call to action. 30-45 s of speech in total.
+If the user is present, show the script and three stills before step 7.
 
-## Spec format
-- `name`, `idea`, `lang` (en|ar), `title` (invented product name, no real brands), `handle` (invented), `voice` (en only: kokoro speaker such as am_michael, af_bella, bf_emma, am_adam).
-- `palette`: red, orange, cream, blue, dark (#RRGGBB) — chapter colors chosen for this idea.
-- `music`: `bpm` (about 123), `root` 0-11, `mode` major|minor, `seed`.
-- `hero`: `object` (what it is, in words) and `parts` (kinds: lathe profile, box size, cylinder r/h, sphere r, torus r/tube/arc, capsule, cone, panel; `pos`, `rot`, `color` = palette key or hex, `material` gloss|satin|matte|metal|glass|glow). Normalized to about 2 units tall.
-- `screens`: short labels drawn on the small screens (wall, timeline clips, cards).
-- `design` (for `assemble`): `heading`, `rows`, `tiles`, `button`.
-- `beats`: list of `{ scene, chapter, lines: [{ text, say? }] }`; mark the key word as `*word*`. Arabic: `text` without diacritics (captions), `say` the same words fully diacritized (voice). Extra per scene: `code` (blocks), `items` (orbit), `prompt` (prompt).
+## Spec: `ideas/<name>.json`
+```json
+{ "name": "lowercase-dashes", "idea": "...", "lang": "en", "title": "invented name", "voice": "af_bella",
+  "visual": { "message": "", "hero": "", "change": "", "world": "", "rejected": ["idea: why it lost", "idea: why it lost"] },
+  "palette": { "any": "#RRGGBB", "4 to 6": "#RRGGBB" }, "hero": { "object": "in a few words" },
+  "music": { "bpm": 95-130, "root": 0-11, "mode": "major|minor", "seed": 1, "lead": "pluck|bell|marimba|keys|string", "drums": "four|half|shuffle|break|hand|soft", "bass": "drive|long|walk|bounce", "pad": "warm|air|organ" },
+  "beats": [ { "scene": "python_function_name", "chapter": "Label", "energy": 0-3, "reveal": true, "hold": 0.6,
+      "lines": [{ "text": "Two to seven *words* here.", "say": "Arabic only: same words with diacritics" }],
+      "shot": { "action": "", "set": "", "materials": "", "light": "", "camera": "", "sound": "" },
+      "out": { "kind": "into|match|wipe|sweep|flash", "dir": "left|right|up|down", "color": "#RRGGBB for flash" } } ] }
+```
+10-13 beats, 55-85 words (Arabic 35-85), hook spoken by 3.0 s. `energy` = fullness of the music. `reveal` on exactly one beat; give the beat before it a low energy and a `hold` (extra quiet seconds). `out` on all but the last, never the same twice running, 4+ kinds. Voices: am_michael, am_adam, af_bella, af_sarah, bf_emma, bm_george. The validator lists every problem at once.
 
-## Scenes (pick and order per idea)
-hook (hero spins in the dark), name (name rises from rippling tiles), blocks (text lines -> colored blocks), assemble (design pieces fly together), multiply (one becomes hundreds), timeline (moving timeline, glowing playhead, word pills), wireframe (wire -> solid -> lit), orbit (idea's items circle the hero), question (huge hero close-up), wall (tunnel of screens bursts), reveal (title + hero), fall (heavy words stack), prompt (prompt bar typed, hero pops out, handle).
+## Scenes: `ideas/<name>.py`
+```python
+from reel import *            # everything `npm run parts` lists, plus bpy, Vector, Matrix, random, sin, cos, pi
+def my_hero(): C = bpy.data.collections.new('hero'); lathe(..., coll=C); return C   # models return collections
+def wiper(): ...              # needed for "wipe": an upright object of this idea, facing -y, with a full outline
+def scene_name(ctx):
+    world(top, bottom, strength); studio((0, 0, 1)); ...            # set, light
+    h = place(my_hero()); ctx.hero(h)                                # the subject: measured, target of into/match
+    land(ctx, h, ctx.word('dawn'), (0, 0, 0), material='crust', near=[...], dust='#F5E6CC')   # lands on the word that names it
+    shot(ctx, lambda t: (camera_place, target))                      # LAST. Adds the joins, drift and kicks
+```
+- Units: hero about 2 high, floor z = 0, camera on the -y side looking to +y (about 6-9 away at 50 mm). Times are film seconds: `ctx.t0`, `ctx.t1`, `ctx.word('x')`, `ctx.lines()`.
+- Captions cover 64-82% of the height: aim the camera low (target below the middle of the subject) so the subject sits above them, on a calm area. 3D words: `title()`; keep them inside x 8-92%, y 13-62%.
+- Sound comes with `land`, `fling`, `impact`, `pop`; otherwise `ctx.sound(t, kind)`. A silent change (light, colour) is `ctx.mark(t)`. Something new every 0.8 s, also after the last word.
+- Give a round `into`/`out_of=(point, radius)` to `shot` when the join should use something other than the hero. For `match`, the two things must have the same outline.
+- A part you miss and another idea could use: add it to `cycles/sets.py` or `motion.py` with a docstring, colours as arguments. Models of this idea stay in its file.
 
-ElevenLabs voice is used only if `ELEVENLABS_API_KEY` is set in the environment. Never write a key into a file.
+Optional ElevenLabs voice only when `ELEVENLABS_API_KEY` is set; never write a key into a file.
