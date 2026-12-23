@@ -29,7 +29,7 @@ const dur = parseFloat(execFileSync('ffprobe', ['-v', 'error', '-show_entries', 
 const tl = tlFile ? JSON.parse(fs.readFileSync(tlFile)) : null;
 
 const shots = [];
-for (let t = 0.5; t < dur; t += 1) shots.push({ t, tag: `${t.toFixed(1)}s` });
+for (let t = 0.5; t < dur - 0.05; t += 1) shots.push({ t, tag: `${t.toFixed(1)}s` });
 const cuts = tl ? tl.beats.slice(1).map((b) => b.t0) : [];
 for (const c of cuts) for (const d of [-0.2, -0.1, 0, 0.1, 0.2]) shots.push({ t: c + d, tag: `cut ${c.toFixed(2)}${d >= 0 ? '+' : ''}${d}` });
 

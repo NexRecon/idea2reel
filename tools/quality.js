@@ -14,7 +14,8 @@ function quality({ raw, S, tl, rep, mix, check }) {
   const news = [0, ...words.map((w) => w.t), ...rep.events.map((e) => e.t), ...(rep.marks || []), ...beats.map((b) => b.t0), tl.duration].filter((t) => t >= 0 && t <= tl.duration).sort((a, b) => a - b);
   const gaps = news.slice(1).map((t, i) => [news[i], t - news[i]]).filter(([, g]) => g > LIMIT.newThing + 1e-6);
   const spread = Math.max(...len) - Math.min(...len);
-  check('pacing', hookEnd <= LIMIT.hook && !gaps.length && spread >= 1, `hook ends ${hookEnd.toFixed(2)} s (max ${LIMIT.hook}); chapters ${Math.min(...len).toFixed(1)}-${Math.max(...len).toFixed(1)} s (must differ by 1 s or more); quiet gaps over ${LIMIT.newThing} s: ${gaps.length}${gaps.length ? ' (' + list(gaps.map(([t, g]) => `${g.toFixed(2)} s from ${t.toFixed(2)}`)) + ')' : ''}`);
+  const closing = tl.lines.at(-1).noCaption || rep.boxes.at(-1)?.boxes.some((b) => b.kind === 'caption'); // the call to action is the last thing to read
+  check('pacing', hookEnd <= LIMIT.hook && !gaps.length && spread >= 1 && closing, `last words on screen at the end: ${closing ? 'yes' : 'NO'}; hook ends ${hookEnd.toFixed(2)} s (max ${LIMIT.hook}); chapters ${Math.min(...len).toFixed(1)}-${Math.max(...len).toFixed(1)} s (must differ by 1 s or more); quiet gaps over ${LIMIT.newThing} s: ${gaps.length}${gaps.length ? ' (' + list(gaps.map(([t, g]) => `${g.toFixed(2)} s from ${t.toFixed(2)}`)) + ')' : ''}`);
 
   // joins: still moving when the cut comes, and no empty background in the 5 frames around it
   const still = [], empty = [];

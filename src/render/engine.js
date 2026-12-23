@@ -160,7 +160,7 @@ function captions(t) {
   const el = document.getElementById('capline');
   const L = lines[li];
   const next = lines[li + 1];
-  const show = L && t < L.t1 + 0.55 && (!next || t < next.t0) && t < D.timeline.beats[L.beat].t1 && !L.noCaption; // never over the next scene
+  const show = L && (!next || (t < L.t1 + 0.55 && t < next.t0)) && t < D.timeline.beats[L.beat].t1 && !L.noCaption; // never over the next scene
   if (!show) { if (captionState.key !== null) { el.innerHTML = ''; captionState.key = null; } return null; }
   if (captionState.key !== li) {
     el.innerHTML = '';

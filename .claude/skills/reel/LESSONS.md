@@ -20,6 +20,7 @@ Add a line whenever a new kind of mistake is fixed. Prefer a check over a rule.
 | Scenes counted word numbers and broke in another language | `ctx.word('x')`, `ctx.lines()` |
 | A key action ran past the end of its scene | time the last action from `ctx.t1`, not only from its word |
 | White captions on bright pictures | automatic shade; check `contrast` |
+| The closing words vanished 1.6 s before the end | the last caption holds to the last frame; check `pacing` |
 | A caption stayed on over the next scene | captions end with their scene (`engine.js`) |
 | One landing sound repeated for every letter | `title(material=(...))` takes several sounds in turn |
 | Many small landings shook the camera like a fault | `shot()` weakens each kick that follows another within 0.6 s |
