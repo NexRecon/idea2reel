@@ -4,9 +4,11 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 need() { command -v "$1" >/dev/null || { echo "missing: $1 ($2)"; exit 1; }; }
-need node "Node.js >= 20"
+need node "Node.js 22 or newer"
+need npm "sudo apt install npm"
 need ffmpeg "sudo apt install ffmpeg"
 need curl "sudo apt install curl"
+need bzip2 "sudo apt install bzip2"
 
 npm ci --no-audit --no-fund || npm install --no-audit --no-fund
 npx playwright-core install chromium
@@ -41,4 +43,4 @@ else
 fi
 .venv/bin/python -c "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8')"
 
-echo "ready. Try: npm run reel -- ideas/water-bottle.json"
+echo "ready. Next: npm run setup:final (Blender), then npm test"

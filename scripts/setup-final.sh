@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Optional: Blender Cycles as a Python module, only needed for `--final` renders (about 1 GB, GPU recommended).
+# Blender Cycles as a Python module, for drafts, stills and finals (about 1 GB, GPU recommended).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PKGS="bpy==5.2.6 numpy pillow shapely"

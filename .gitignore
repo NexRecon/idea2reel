@@ -3,9 +3,12 @@ models/
 out/
 build/
 .venv/
-.env
+.env*
 reference/
 *.log
+*.mp4
+*.wav
+*.onnx
 assets/fonts/*.ttf
 .venv-bpy/
 __pycache__/
