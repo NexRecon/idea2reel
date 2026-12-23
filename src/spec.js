@@ -1,6 +1,6 @@
 // Validates an idea spec so mistakes fail fast with a clear message (before minutes of rendering).
 // Ideas made before QUALITY.md (LEGACY) keep the old fixed scenes; every new idea must follow the standard.
-const LEGACY = ['photo-stories', 'saic', 'saic-en', 'study-planner', 'water-bottle'];
+const LEGACY = ['photo-stories', 'study-planner', 'water-bottle'];
 const SCENES = ['hook', 'name', 'blocks', 'assemble', 'multiply', 'timeline', 'wireframe', 'question', 'wall', 'reveal', 'fall', 'prompt', 'orbit'];
 const PARTS = ['lathe', 'box', 'cylinder', 'sphere', 'torus', 'capsule', 'cone', 'shape', 'panel'];
 // kinds of joins between two scenes, with the sound each one makes

@@ -182,7 +182,7 @@ CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, ab
 - Voice cache key includes `src/timeline.js`: editing it regenerates the voice (cost one caption word its timing; reverted).
 - Not finished: the last bottle clip (raised letters) was stopped at the change of plan.
 
-## Syrian AI Community reel (`ideas/saic.json`, `ideas/saic.py`)
+## Syrian AI Community reel (its files are private and not in this repository)
 - Facts from syrianai.org: ten sessions and eight trainers belong to the AI Engineering Camp only, so the script says "in our camp". The handle is the Instagram one. No call to apply. Script and stills approved by the user.
 - All nine scenes exist in Blender. The draft is made from them (`--draft --blender`, 0.24 s per frame): the old Three.js scenes gave black and frozen frames that are not in this film.
 - Draft checks: frames pass, -14.1 LUFS / -1.5 dBTP, speech 87.0% (need 80), captions 40/40 within 0.15 s (mean 0.023), safe area 0, Arabic pass. Only the draft size fails, as expected.
@@ -193,9 +193,9 @@ CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, ab
 - The project is public at github.com/NexRecon/idea2reel (the user's request, replaces "do not push"). Logo, reference, voices and videos stay out.
 
 ## Two languages
-- English version `ideas/saic-en.json` (`versionOf: saic`): same Blender scenes, 32.4 s. The scenes now follow the script lines instead of fixed word numbers. `compare` skips only pairs of the same film; both are still compared with every other idea.
+- English version (`versionOf` in its spec): same Blender scenes, 32.4 s. The scenes now follow the script lines instead of fixed word numbers. `compare` skips only pairs of the same film; both are still compared with every other idea.
 - Requested: an Arabic voice with a Damascus accent. Candidate: the FastPitch model of nipponjo/tts_arabic, whose first training voice is the Arabic Speech Corpus (speaker "from Damascus", CC BY 4.0). The model also learned from XTTS-v2 speech, so it is for non-commercial use only. Not tried yet. The Arabic final render waits for the voice, because a new voice moves every scene.
-- English final done: `out/saic-en.mp4`, 1080x1920, 32.4 s, every check passes (speech 98.4%, captions 60/60, -14.2 LUFS). First full Cycles film: 972 frames at 2.1 s each, 34 minutes. Flicker between two pairs of neighbouring frames, against 128-sample references: mean 0.2-1.2 of 255, worst 10.
+- English final done: 1080x1920, 32.4 s, every check passes (speech 98.4%, captions 60/60, -14.2 LUFS). First full Cycles film: 972 frames at 2.1 s each, 34 minutes. Flicker between two pairs of neighbouring frames, against 128-sample references: mean 0.2-1.2 of 255, worst 10.
 - The first final froze for a moment at 5.2 s; the grain of the draft had hidden it. The shot now keeps drifting. A failed final check replaces the draft's result, so the draft must be checked again before the next final.
 
 ## The /reel skill follows QUALITY.md (test: "a small bakery that bakes bread at dawn", fresh sessions, drafts only)

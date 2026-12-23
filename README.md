@@ -106,7 +106,7 @@ Both drafts passed every automatic check, yet **five of the seven items are stil
 - Nobody listens during production: sound is judged only by measurements. Listen once before you publish.
 - Claude invents names. Check that a name is free before you use it.
 - The Arabic voice is **not cleared for commercial use**. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- `ideas/photo-stories`, `study-planner`, `water-bottle`, `saic` and `saic-en` are older examples made before the current quality standard. The SAIC films need a logo file that is not included.
+- `ideas/photo-stories`, `study-planner` and `water-bottle` are older examples made before the current quality standard.
 
 ### Optional
 Set `ELEVENLABS_API_KEY` in your environment to use an ElevenLabs voice. Never write the key into a file.
@@ -229,7 +229,7 @@ npm run reel -- ideas/dawn-bakery.json --stills 20
 - لا أحد يستمع أثناء الإنتاج، فالصوت يُقيَّم بالقياس فقط. استمع إلى الفيديو مرة قبل نشره.
 - يبتكر Claude الأسماء. تأكد من أن الاسم غير مستخدم قبل اعتماده.
 - الصوت العربي **غير مؤكد الترخيص للاستخدام التجاري**. راجع [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- الأمثلة `photo-stories` و`study-planner` و`water-bottle` و`saic` و`saic-en` أقدم من معيار الجودة الحالي، ويحتاج فيديو SAIC إلى ملف شعار غير مرفق.
+- الأمثلة `photo-stories` و`study-planner` و`water-bottle` أقدم من معيار الجودة الحالي.
 
 ### اختياري
 لاستخدام صوت من ElevenLabs، ضع المفتاح في متغير البيئة `ELEVENLABS_API_KEY`. لا تكتب المفتاح في أي ملف.

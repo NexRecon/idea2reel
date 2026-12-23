@@ -12,5 +12,6 @@ reference/
 assets/fonts/*.ttf
 .venv-bpy/
 __pycache__/
-# community logo: used in renders, not ours to publish
+# community film: logo, script and scenes stay private
 assets/saic-logo*.png
+ideas/saic*
