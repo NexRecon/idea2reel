@@ -24,6 +24,7 @@ function texts(spec) {
   return out.filter(Boolean).map((t) => ({ raw: t, n: norm(t) })).filter((t) => t.n);
 }
 
+const film = (spec) => spec.versionOf || spec.name;
 const heroSig = (spec) => spec.hero.parts.map((p) => [p.kind, ...[p.r, p.h, p.tube, ...(p.size || [])].filter((v) => v != null).map((v) => Math.round(v * 10))].join(':')).sort();
 function jaccard(a, b) {
   const m = new Map(); a.forEach((x) => m.set(x, (m.get(x) || 0) + 1));
@@ -57,6 +58,7 @@ function compare(files) {
   }
   for (let i = 0; i < ideas.length; i++) for (let j = i + 1; j < ideas.length; j++) {
     const A = ideas[i], B = ideas[j], pair = `${A.spec.name} / ${B.spec.name}`;
+    if (film(A.spec) === film(B.spec)) continue; // the same film in another language shares its pictures on purpose
     const bt = new Map(B.t.map((t) => [t.n, t.raw]));
     for (const t of A.t) if (bt.has(t.n)) fails.push(`${pair}: both show "${t.raw}"`);
     if (norm(A.spec.hero.object) === norm(B.spec.hero.object)) fails.push(`${pair}: same hero object "${A.spec.hero.object}"`);

@@ -23,7 +23,7 @@ function draftProblem(specFile, work) {
 
 async function renderFinal({ spec, timeline, fps, work, video, samples = 32, scale = 100 }) {
   if (!fs.existsSync(PY)) throw new Error('final mode needs Blender: run `npm run setup:final` once');
-  const idea = path.join(ROOT, 'ideas', `${spec.name}.py`);
+  const idea = path.join(ROOT, 'ideas', `${spec.versionOf || spec.name}.py`);
   if (!fs.existsSync(idea)) throw new Error(`final mode needs ${path.relative(ROOT, idea)} (the detailed Blender models for this idea)`);
   const dir = path.join(work, scale === 100 ? 'frames' : 'frames-draft');
   fs.mkdirSync(dir, { recursive: true });

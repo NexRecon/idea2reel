@@ -191,3 +191,7 @@ CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, ab
 - Kit bug fixed: bevels were silently skipped on objects in unlinked collections.
 - The logo is the official file, untouched, git-ignored; without it the name is shown as text.
 - The project is public at github.com/NexRecon/idea2reel (the user's request, replaces "do not push"). Logo, reference, voices and videos stay out.
+
+## Two languages
+- English version `ideas/saic-en.json` (`versionOf: saic`): same Blender scenes, 32.4 s. The scenes now follow the script lines instead of fixed word numbers. `compare` skips only pairs of the same film; both are still compared with every other idea.
+- Requested: an Arabic voice with a Damascus accent. Candidate: the FastPitch model of nipponjo/tts_arabic, whose first training voice is the Arabic Speech Corpus (speaker "from Damascus", CC BY 4.0). The model also learned from XTTS-v2 speech, so it is for non-commercial use only. Not tried yet. The Arabic final render waits for the voice, because a new voice moves every scene.
