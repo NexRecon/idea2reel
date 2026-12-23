@@ -2,7 +2,7 @@
 
 **Type one sentence. Get a vertical promo video, with 3D scenes, voice, captions, music and sound, all made by code on your own machine.**
 
-[العربية](README.ar.md)
+English · [العربية](README.ar.md)
 
 ```
 /reel a small bakery that bakes bread at dawn
@@ -10,8 +10,8 @@
 
 <table>
 <tr>
-<td align="center"><a href="docs/media/daybread.mp4"><img src="docs/media/daybread.gif" width="270" alt="Moving preview of the Daybread film: a moon over roofs, dough being cut, a loaf rising like the sun, the name on a shelf"></a><br><b>Daybread</b><br><a href="docs/media/daybread.mp4">Watch with sound (33 s)</a></td>
-<td align="center"><a href="docs/media/sun-loaf.mp4"><img src="docs/media/sun-loaf.gif" width="270" alt="Moving preview of the Sun Loaf film: dough by candlelight, a blade drawing a sun, a loaf over a wheat field, the loaf in its basket"></a><br><b>Sun Loaf</b><br><a href="docs/media/sun-loaf.mp4">Watch with sound (35 s)</a></td>
+<td align="center"><a href="docs/media/daybread.mp4?raw=true"><img src="docs/media/daybread.gif" width="270" alt="Moving preview of the Daybread film: a moon over roofs, dough being cut, a loaf rising like the sun, the name on a shelf"></a><br><b>Daybread</b><br><a href="docs/media/daybread.mp4?raw=true">Download with sound (33 s, 5 MB)</a></td>
+<td align="center"><a href="docs/media/sun-loaf.mp4?raw=true"><img src="docs/media/sun-loaf.gif" width="270" alt="Moving preview of the Sun Loaf film: dough by candlelight, a blade drawing a sun, a loaf over a wheat field, the loaf in its basket"></a><br><b>Sun Loaf</b><br><a href="docs/media/sun-loaf.mp4?raw=true">Download with sound (35 s, 6 MB)</a></td>
 </tr>
 </table>
 
@@ -28,6 +28,8 @@ flowchart LR
   E --> F["Automatic checks<br>and a separate reviewer"]
   F -- "fix" --> B
   F --> G["out/name.mp4"]
+  G ~~~ H[" "]
+  style H fill:none,stroke:none
 ```
 
 1. **Idea.** Claude Code invents a visual idea and writes the script, the shot list and the 3D scenes. No scene is copied from another idea.

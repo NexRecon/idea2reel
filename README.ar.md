@@ -1,8 +1,8 @@
 # idea2reel
 
-[English](README.md)
+English version: [README.md](README.md)
 
-<p align="center"><a href="docs/media/daybread.mp4"><img src="docs/media/daybread.gif" width="270" alt="معاينة متحركة لفيديو Daybread"></a></p>
+<p align="center"><a href="docs/media/daybread.mp4?raw=true"><img src="docs/media/daybread.gif" width="270" alt="معاينة متحركة لفيديو Daybread"></a></p>
 
 <div dir="rtl">
 
