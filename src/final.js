@@ -13,7 +13,7 @@ const ideaFile = (spec) => path.join(ROOT, 'ideas', `${spec.versionOf || spec.na
 // everything that shapes the picture: the spec, the idea's scenes and the shared parts
 function hash(specFile) {
   const py = ideaFile(JSON.parse(fs.readFileSync(specFile)));
-  return sha([specFile, ...(fs.existsSync(py) ? [py, ...['kit', 'sets', 'motion'].map((f) => path.join(ROOT, 'cycles', `${f}.py`))] : [])]);
+  return sha([specFile, ...(fs.existsSync(py) ? [py, ...['kit', 'sets', 'motion', 'render'].map((f) => path.join(ROOT, 'cycles', `${f}.py`))] : [])]);
 }
 
 // The whole draft must have passed `npm run check` for this exact spec. Only its smaller picture size is ignored.

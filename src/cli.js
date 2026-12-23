@@ -3,7 +3,7 @@
 // usage: node src/cli.js ideas/<name>.json [--draft | --stills [t1,t2]] [--lang en|ar] [--excerpt 5] [--any-length]
 // (nothing)   the final video: Blender Cycles, 1080x1920. Starts only after the draft passed `npm run check`; resumes if interrupted.
 // --draft     fast mode: the same Blender scenes at half size and few samples, about 0.25 s per frame.
-// --stills    one picture per scene (or at the given seconds) with a measured report of each scene: composition and light are cheap to fix here.
+// --stills    two pictures per scene, early and late (or at the given seconds) with a measured report of each scene: composition and light are cheap to fix here.
 // --excerpt 5 only the opening scenes, up to 5 s, as out/<name>.excerpt.mp4.
 // Old ideas whose scenes do not all exist in Blender are drawn by Three.js instead (--three forces it).
 const fs = require('fs');
@@ -22,7 +22,7 @@ const ROOT = path.join(__dirname, '..');
 function args(argv) {
   const a = { _: [] };
   for (let i = 0; i < argv.length; i++) {
-    if (argv[i].startsWith('--')) { const k = argv[i].slice(2); a[k] = argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true; } else a._.push(argv[i]);
+    if (argv[i].startsWith('--')) { const k = argv[i].slice(2); a[k] = argv[i + 1] && !/^--|\.json$/.test(argv[i + 1]) ? argv[++i] : true; } else a._.push(argv[i]);
   }
   return a;
 }
@@ -57,11 +57,11 @@ async function main() {
   const { voice, ...tlJson } = tl;
   fs.writeFileSync(path.join(work, 'timeline.json'), JSON.stringify(tlJson, null, 1));
 
-  if (a.stills && blender) { // late enough in each scene that its action has happened, before it starts to leave
-    const at = a.stills === true ? tl.beats.map((b) => b.t0 + (b.t1 - b.t0) * 0.68) : String(a.stills).split(',').map(Number), only = at.map((t) => Math.round(t * fps));
+  if (a.stills && blender) { // how each scene opens, and after its action has happened
+    const at = a.stills === true ? tl.beats.flatMap((b) => [b.t0 + 0.5, b.t0 + (b.t1 - b.t0) * 0.72]) : String(a.stills).split(',').map(Number), only = at.map((t) => Math.round(t * fps));
     const { plates, craft } = await renderFinal({ spec, timeline: tl, fps, work, samples: 16, scale: 50, only });
     const sheet = contactSheet(only.map((f) => ({ file: `${plates[f]}.png`, tag: `${tl.beats.findLast((b) => b.t0 <= f / fps).scene} ${(f / fps).toFixed(2)}s` })), path.join(work, 'stills'));
-    for (const c of craft) console.log(`      ${c.scene.padEnd(14)} subject ${c.width.map((x) => Math.round(x * 100)).join('/')}% of width, materials ${c.materials.join('+')}, lights ${c.lights}, foreground ${c.foreground ? 'yes' : 'NO'}, background ${c.background ? 'yes' : 'NO'}${c.bare.length ? ', SHARP BOXES ' + c.bare.join(' ') : ''}`);
+    for (const c of craft) console.log(`      ${c.scene.padEnd(14)} subject ${c.width.map((x) => Math.round(x * 100)).join('/')}% of width, materials ${c.materials.join('+')}, lights ${c.lights}, foreground ${c.foreground ? 'yes' : 'NO'}, background ${c.background ? 'yes' : 'NO'}, lower quarter ${c.lower ? 'yes' : 'EMPTY'}${c.grown.length ? ', GROWS FROM NOTHING ' + c.grown.join(' ') : ''}${c.emptyJoin.length ? ', NOTHING IN VIEW AT ITS ' + c.emptyJoin.join('+').toUpperCase() + ' FRAME' : ''}${c.bare.length ? ', SHARP BOXES ' + c.bare.join(' ') : ''}`);
     console.log(`look at: ${sheet.map((f) => path.relative(ROOT, f)).join(' ')}`);
     return;
   }

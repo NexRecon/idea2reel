@@ -281,8 +281,9 @@ function mixAudio(tl, spec, events, workDir) {
   // the voice stays at least 10 dB above the music while someone speaks (the standard asks for 8)
   const duckAt = (i) => dbToGain(-11 * Math.min(1, env[i] / (vpk * 0.25)));
   let pv = 0, pm = 0; for (let i = 0; i < n; i += 4) if (env[i] > vpk * 0.15) { const d = duckAt(i) * 0.22; pv += ((voice[i] || 0) * vg) ** 2; pm += ((mus[0][i] * d) ** 2 + (mus[1][i] * d) ** 2) / 2; }
+  const level = (a, b) => { let e = 1e-12, k = 0; for (let i = Math.max(0, Math.round(a * SR)); i < b * SR; i++, k++) e += mus[0][i] ** 2; return 10 * Math.log10(e / Math.max(1, k)); };
   const over = 10 * Math.log10(pv / Math.max(pm, 1e-12)), mg = 0.22 * dbToGain(Math.min(0, over - 10));
-  fs.writeFileSync(path.join(workDir, 'mix.json'), JSON.stringify({ voiceOverMusic: Math.max(over, 10), events: evs.map(({ t, type }) => ({ t, type })) }));
+  fs.writeFileSync(path.join(workDir, 'mix.json'), JSON.stringify({ voiceOverMusic: Math.max(over, 10), drop: reveal ? level(reveal.t0 - 3, reveal.t0 - 1.5) - level(reveal.t0 - 0.12, reveal.t0 - 0.02) : 0, events: evs.map(({ t, type }) => ({ t, type })) }));
   for (let i = 0; i < n; i++) {
     const duck = duckAt(i);
     const v = (voice[i] || 0) * vg;

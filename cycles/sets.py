@@ -347,3 +347,30 @@ def logo_shot(ctx, cam, file, W, D, up, at):
         animate(nt, f'nodes["{n.name}"].inputs[1].default_value', lambda t: 1.9 + 1.6*math.exp(-max(0, t-at)*3.5), ctx.f0, ctx.f1); return ('logo', [q], at+.3)
     T = text3d(ctx.title, mat('name', '#FFFFFF', .3, emit=1.2), W, .03, .008, per='all'); T[0].parent = cam; T[0].rotation_euler = (-pi/2, 0, 0)
     animate(T[0], 'location', lambda t: (0, up, -D if t > at else 5), ctx.f0, ctx.f1); return ('title', T, at+.1)
+
+# ---------- fire ----------
+def flame(ctx, loc, w=.10, h=.34, power=1., at=None, seed=1, coll=None):
+    """One living flame, three layers from deep orange to a pale core. w, h: its size. at: when it is lit. A candle: w .05, h .2; an oven: several with w .3, h 1."""
+    rnd = random.Random(seed); on = lambda t: 1. if at is None else smooth(prog(t, at, at+.25))
+    for i, (c, k, p) in enumerate((('#FF5A12', 1, .55), ('#FFA02E', .66, .9), ('#FFF0C0', .34, 1.6))):
+        name = f'flame{i}'; o = disc(name, 1, additive(name + str(power), c, p*power, lambda n, l: fading(n, l, 1.1)))
+        for v in o.data.vertices: x, z = v.co.x, v.co.y; v.co = (x*(1 - .5*(z+1))**.75*1.5 if z > -1 else 0, -.02*i, z+1)  # a drop: round below, drawn out to a tip
+        o.visible_shadow = o.visible_glossy = o.visible_diffuse = False; o.location = Vector(loc) + Vector((0, 0, .04*h*i)); a, b = rnd.uniform(0, 6), rnd.uniform(8, 11)
+        animate(o, 'scale', lambda t, k=k, a=a, b=b: (max(1e-4, w*k*on(t)*(1 + .10*sin(b*1.7*t+a))), 1, max(1e-4, h*.5*k*on(t)*(1 + .14*sin(b*t+a) + .08*sin(b*2.3*t)))), ctx.f0, ctx.f1)
+        animate(o, 'rotation_euler', lambda t, a=a, b=b: (0, .10*sin(b*.6*t+a) + .05*sin(b*1.9*t), 0), ctx.f0, ctx.f1)
+
+def coals(ctx, loc, r=.6, n=60, power=1.5, seed=3):
+    """A bed of dark coals that glow only in their cracks and breathe slowly."""
+    name = f'coals{r:.2f}'; m = MATS.get(name)
+    if not m:
+        m = mat(name, '#17100E', .85, bump=1, bscale=5/r); n_, l = m.node_tree.nodes, m.node_tree.links; b = next(x for x in n_ if x.type == 'BSDF_PRINCIPLED')
+        g, no, rp, mu = (n_.new('ShaderNode' + x) for x in ('NewGeometry', 'TexNoise', 'ValToRGB', 'Math')); no.inputs['Scale'].default_value = 5/r; no.inputs['Detail'].default_value = 4; no.inputs['Distortion'].default_value = 1.4
+        e = rp.color_ramp.elements; e[0].position, e[1].position = .47, .50; e[0].color, e[1].color = (0, 0, 0, 1), (1, 1, 1, 1); e.new(.53).color = (0, 0, 0, 1); mu.operation = 'MULTIPLY'; mu.name = 'breath'; mu.inputs[1].default_value = power
+        l.new(g.outputs['Position'], no.inputs['Vector']); l.new(no.outputs[0], rp.inputs[0]); l.new(rp.outputs[0], mu.inputs[0]); b.inputs['Emission Color'].default_value = rgb('#FF4A08'); l.new(mu.outputs[0], b.inputs['Emission Strength'])
+        animate(m.node_tree, 'nodes["breath"].inputs[1].default_value', lambda t: power*(1 + .22*sin(2.3*t) + .10*sin(5.1*t)), ctx.f0, ctx.f1)
+    rnd = random.Random(seed); I = []
+    for _ in range(n):
+        q, a, s = r*rnd.random()**.5, rnd.uniform(0, 2*pi), r*rnd.uniform(.07, .17); I.append(Matrix.Translation(Vector(loc) + Vector((q*cos(a), q*sin(a)*.8, r*.42*(1-q/r) + s*.5))) @ Matrix.Rotation(rnd.uniform(0, 3), 4, (rnd.random(), rnd.random(), 1)) @ Matrix.Diagonal((s, s*rnd.uniform(.6, .9), s*rnd.uniform(.5, .8), 1)))
+    o = scatter_mesh('coals', I, m, sub=1)
+    for v in o.data.vertices: v.co += Vector([rnd.uniform(-.018, .018)*r for _ in range(3)])  # broken pieces, not pebbles
+    o.data.polygons.foreach_set('use_smooth', [False]*len(o.data.polygons)); return o

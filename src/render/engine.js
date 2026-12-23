@@ -160,7 +160,7 @@ function captions(t) {
   const el = document.getElementById('capline');
   const L = lines[li];
   const next = lines[li + 1];
-  const show = L && t < L.t1 + 0.55 && (!next || t < next.t0) && !L.noCaption;
+  const show = L && t < L.t1 + 0.55 && (!next || t < next.t0) && t < D.timeline.beats[L.beat].t1 && !L.noCaption; // never over the next scene
   if (!show) { if (captionState.key !== null) { el.innerHTML = ''; captionState.key = null; } return null; }
   if (captionState.key !== li) {
     el.innerHTML = '';
@@ -203,19 +203,31 @@ function overlay(fi, T, b) {
   return { boxes };
 }
 
-// White words need 4.5:1 against the picture behind them. The shade follows the picture slowly, so it never flickers.
+// Text needs 4.5:1 against the picture behind it. Each text gets a soft shade, only as strong as needed; it follows the picture slowly, so it
+// never flickers. The caption is always white; the corner labels turn dark on bright pictures.
 const probe = Object.assign(document.createElement('canvas'), { width: 18, height: 6 });
-let shade = 0, shadeLine = null;
-function legible(box) {
-  const el = document.getElementById('shade');
-  if (!box) { shade *= 0.8; el.style.opacity = String(shade); return; }
+const shades = {};
+const lin = (c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4);
+function legible(id, box, beat) {
+  const el = document.getElementById('shade-' + id), S = shades[id] ||= { a: 0, key: null, dark: false };
+  if (!box) { S.a = 0; el.style.opacity = '0'; return; }
   const [x0, y0, x1, y1] = box.rect, g = probe.getContext('2d', { willReadFrequently: true });
   g.drawImage(document.getElementById('c'), x0, y0, x1 - x0, y1 - y0, 0, 0, 18, 6);
-  const d = g.getImageData(0, 0, 18, 6).data, lin = (c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4), lum = (a) => { const o = []; for (let i = 0; i < d.length; i += 4) o.push(0.2126 * lin(d[i] * (1 - a)) + 0.7152 * lin(d[i + 1] * (1 - a)) + 0.0722 * lin(d[i + 2] * (1 - a))); return o.sort((p, q) => p - q)[Math.floor(o.length * 0.9)]; };
-  let need = 0; while (need < 0.7 && 1.05 / (lum(need) + 0.05) < 5) need += 0.02;
-  shade = shadeLine !== box.line || need > shade ? Math.max(need, shade * 0.9) : shade + (need - shade) * 0.08; shadeLine = box.line;
-  const p = 0.05 * W; Object.assign(el.style, { left: `${x0 - p}px`, top: `${y0 - p * 0.7}px`, width: `${x1 - x0 + 2 * p}px`, height: `${y1 - y0 + 1.4 * p}px`, opacity: String(shade) });
-  box.contrast = 1.05 / (lum(shade) + 0.05);
+  const d = g.getImageData(0, 0, 18, 6).data;
+  const mean = [0, 1, 2].map((k) => { let q = 0; for (let i = k; i < d.length; i += 4) q += d[i]; return (q * 4) / d.length; }), tint = mean.map((c) => Math.round(c * 0.16)); // a dark tone of the scene itself, not grey
+  const contrast = (a, dark) => { // worst tenth of the area; dark text on a white shade, or white text on a black one
+    const o = [], to = dark ? [255, 255, 255] : tint, m = (c, k) => lin(c + (to[k] - c) * a); for (let i = 0; i < d.length; i += 4) o.push(0.2126 * m(d[i], 0) + 0.7152 * m(d[i + 1], 1) + 0.0722 * m(d[i + 2], 2));
+    o.sort((p, q) => p - q); return dark ? (o[Math.floor(o.length * 0.1)] + 0.05) / 0.058 : 1.05 / (o[Math.floor(o.length * 0.9)] + 0.05);
+  };
+  const key = id === 'cap' ? box.line : beat, fresh = S.key !== key;
+  const need = (dark) => { let a = 0; while (a < 0.8 && contrast(a, dark) < 5) a += 0.02; return a; };
+  if (id !== 'cap' && (fresh || Math.abs(need(true) - need(false)) > 0.25)) S.dark = need(true) < need(false);
+  const n = need(S.dark); S.a = fresh || n > S.a ? n : S.a + (n - S.a) * 0.08; S.key = key;
+  const c = S.dark ? '255,255,255' : tint.join(','), p = (id === 'cap' ? 0.085 : 0.016) * H, w = id === 'cap' ? W : 0.05 * W;
+  Object.assign(el.style, { left: `${x0 - w}px`, width: `${x1 - x0 + 2 * w}px`, top: `${y0 - p}px`, height: `${y1 - y0 + 2 * p}px`, opacity: String(S.a),
+    background: `linear-gradient(rgba(${c},0), rgba(${c},1) ${p * 0.9}px, rgba(${c},1) calc(100% - ${p * 0.9}px), rgba(${c},0))` });
+  if (id !== 'cap') document.getElementById(id).style.color = S.dark ? 'rgb(14,14,18)' : 'rgb(255,255,255)';
+  box.contrast = contrast(S.a, S.dark);
 }
 
 window.frame = async (fi, plate) => {
@@ -224,7 +236,7 @@ window.frame = async (fi, plate) => {
   if (plate) {
     const img = new Image(); img.src = plate; await img.decode();
     document.getElementById('c').getContext('2d').drawImage(img, 0, 0, W, H);
-    const { boxes } = overlay(fi, T, b); legible(boxes.find((x) => x.kind === 'caption')); return { beat: ib, whip: 0, boxes };
+    const { boxes } = overlay(fi, T, b); legible('cap', boxes.find((x) => x.kind === 'caption'), ib); ['hl', 'hr'].forEach((id, k) => legible(id, boxes.filter((x) => x.kind === 'hud')[k], ib)); return { beat: ib, whip: 0, boxes };
   }
   const nearCut = (ib < beats.length - 1 && T > b.t1 - WHIP - 0.05) || (ib > 0 && T < b.t0 + WHIP + 0.05);
   const N = nearCut ? (D.draft ? 10 : 18) : (D.draft ? 4 : 8);

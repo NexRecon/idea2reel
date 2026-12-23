@@ -12,11 +12,12 @@ html, body { margin: 0; background: #000; overflow: hidden; }
 #c { position: absolute; left: 0; top: 0; }
 #cap {
   position: absolute; left: 8%; right: 8%; top: 64%; height: 18%;
-  display: flex; align-items: flex-start; justify-content: center;
+  display: flex; align-items: flex-end; justify-content: center; /* one line or two, captions end just above the lower safe edge */
 }
-#shade { position: absolute; background: #000; opacity: 0; filter: blur(calc(var(--u) * 46px)); border-radius: calc(var(--u) * 90px); }
+.shade { position: absolute; opacity: 0; }
+#shade-hl, #shade-hr { filter: blur(calc(var(--u) * 14px)); }
 #capline {
-  text-align: center; color: #fff; line-height: 1.12;
+  text-align: center; text-wrap: balance; color: #fff; line-height: 1.12;
   font: 800 calc(var(--u) * 70px) Inter; letter-spacing: -0.02em;
   text-shadow: 0 calc(var(--u) * 3px) calc(var(--u) * 18px) rgba(0, 0, 0, .45);
 }
@@ -37,7 +38,7 @@ html[lang=ar] #hl { font-family: Plex, Cairo; }
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="shade"></div>
+<div class="shade" id="shade-cap"></div><div class="shade" id="shade-hl"></div><div class="shade" id="shade-hr"></div>
 <div id="cap"><div id="capline"></div></div>
 <div class="hud" id="hl"></div>
 <div class="hud" id="hr"></div>

@@ -47,10 +47,10 @@ function layout(spec, vlines, extraPerBeat = 0) {
     const t0 = bi === 0 ? 0 : t - LEAD;
     const start = t;
     const bl = [];
-    b.lines.forEach((_, k) => {
+    b.lines.forEach((line, k) => {
       if (k > 0) t += LINE_GAP;
       const v = vlines[li++];
-      const L = { t0: t, t1: t + v.dur, beat: bi, words: v.words.map((w, i) => ({ ...w, t: +(t + v.onsets[i]).toFixed(4) })), v };
+      const L = { t0: t, t1: t + v.dur, beat: bi, ...(line.noCaption && { noCaption: true }), words: v.words.map((w, i) => ({ ...w, t: +(t + v.onsets[i]).toFixed(4) })), v };
       bl.push(L); lines.push(L);
       t += v.dur;
     });

@@ -8,7 +8,7 @@ OUT, IN = .34, .42  # seconds a shot spends leaving and arriving
 
 class Ctx:
     """What a scene receives. t0/t1: its time in the film; words: spoken words with their times; enter/leave: how it is joined to its neighbours."""
-    def __init__(self, **k): self.enter = self.leave = self.wiper = None; self.events, self.texts, self.marks, self.kicks, self.subject, self._shake = [], [], [], [], [], {}; self.__dict__.update(k)
+    def __init__(self, **k): self.enter = self.leave = self.wiper = None; self.events, self.texts, self.marks, self.kicks, self.falls, self.subject, self.growing, self._shake = [], [], [], [], [], [], [], {}; self.__dict__.update(k)
     def word(self, s):
         """Time of a spoken word of this scene (text without punctuation), or of the n-th word."""
         if isinstance(s, int): return self.words[s]['t']
@@ -18,8 +18,9 @@ class Ctx:
     def lines(self): return [l['words'][0]['t'] for l in self.beat['lines']]
     def sound(self, t, kind, gain=1., size=1.): self.events.append({'t': float(t), 'type': kind, 'gain': float(gain), 'size': float(size)})
     def mark(self, t): """A visible change without a sound of its own (light, colour, a new view)."""; self.marks.append(float(t))
+    def grows(self, *objs): """Real growth out of something visible (a plant from soil, a bubble from dough). Never for things that should come from somewhere."""; self.growing += objs
     def hero(self, *objs): """The subject of the shot: measured for its size in the picture, and the default target of `into` and `match`."""; self.subject += objs
-    def text(self, label, objs, since): """3D text or a logo that must stay inside the safe area from `since` on."""; self.texts.append((label, list(objs), since))
+    def text(self, label, objs, since, words=''): """3D text or a logo that must stay inside the safe area from `since` on. words: what it says."""; self.texts.append((label, list(objs), since, words))
 
 # ---------- measuring ----------
 def family(o):
@@ -30,7 +31,9 @@ def boxes_at(t):
     s = bpy.context.scene; s.frame_set(round(t*FPS)); out = []
     for i in bpy.context.evaluated_depsgraph_get().object_instances:
         if i.object.type != 'MESH': continue
-        M = i.matrix_world.copy(); out.append(((i.parent if i.is_instance else i.object).original, i.object.original, [M @ Vector(c) for c in i.object.bound_box]))
+        root = (i.parent if i.is_instance else i.object).original
+        if any(o.hide_render for o in family(root)): continue  # not there yet: appear()
+        M = i.matrix_world.copy(); out.append((root, i.object.original, [M @ Vector(c) for c in i.object.bound_box]))
     return out
 
 def extent(objs, t):
@@ -45,22 +48,25 @@ def shot(ctx, fn, cam=None, lens=50, fstop=.5, into=None, out_of=None, drift=1):
     The joins with the scenes before and after come from the spec (`out` of each beat) and are added here, with a slow drift that never stops
     and the kicks of every impact. into / out_of = (point, radius) of the thing the camera rushes into / comes out of; default: the hero."""
     cam = cam or camera((0, -10, 2), (0, 0, 1), lens); lens = cam.data.lens; tv = 18/lens; th = tv*9/16; t0, t1 = ctx.t0, ctx.t1; ends = {}
+    K = sorted(ctx.kicks); K = [(a, w/(1 + 2*sum(a-b < .6 for b, _ in K[:i]))) for i, (a, w) in enumerate(K)]  # a run of landings must not shake the camera like a fault
     def base(t):
         r = list(fn(t)); L, T = Vector(r[0]), Vector(r[1]); d = T - L; side = d.cross(Vector((0, 0, 1))).normalized(); k = t - t0
         L = L + d*.012*drift*k + side*(.010*drift*d.length*sin(k*.9 + t0))
-        z = sum(-.011*w*d.length*sin(38*(t-a))*math.exp(-9*(t-a)) for a, w in ctx.kicks if t >= a)
+        z = sum(-.011*w*d.length*sin(38*(t-a))*math.exp(-9*(t-a)) for a, w in K if t >= a)
         return L, T + Vector((0, 0, z)), r[2] if len(r) > 2 else 0, Vector(r[3]) if len(r) > 3 else T, r[4] if len(r) > 4 else fstop
-    def close(kind, given, t):  # camera place that holds `given` large (into) or at a fixed size (match)
+    def close(kind, given, t, side):  # camera place that holds `given` large (into; coming out, its outline is in the picture) or at a fixed size (match)
         L = base(t)[0]
         if given: P, r = Vector(given[0]), given[1]; reach = r
         else:
             if not ctx.subject: raise ValueError(f'scene {ctx.beat["scene"]}: a "{kind}" join needs ctx.hero(...) or into=/out_of=(point, radius)')
-            lo, hi = extent(ctx.subject, t); P = (lo+hi)/2; h = (hi-lo)/2; r = min(max(h.x, h.y), h.z) if h.z > .25*max(h.x, h.y) else max(h.x, h.y)*.6
+            try: lo, hi = extent(ctx.subject, t)
+            except ValueError: raise ValueError(f'scene {ctx.beat["scene"]}: the "{kind}" join aims at ctx.hero(...), but it is not in the picture at {t:.2f} s: have it there already, or give into=/out_of=(point, radius)') from None
+            P = (lo+hi)/2; h = (hi-lo)/2; r = min(max(h.x, h.y), h.z) if h.z > .25*max(h.x, h.y) else max(h.x, h.y)*.6
             n = (L-P).normalized(); reach = abs(n.x)*h.x + abs(n.y)*h.y + abs(n.z)*h.z
-        n = (L-P).normalized(); d = max(1.6*r*lens/50, reach*1.12 + .12) if kind == 'into' else r/(.88*th)
+        n = (L-P).normalized(); d = max((1.6 if side == 'leave' else 2.6)*r*lens/50, reach*1.12 + .12) if kind == 'into' else r/(.88*th)
         return P + n*d, P
     for side, j, given, t in (('enter', ctx.enter, out_of, t0), ('leave', ctx.leave, into, t1)):
-        if j and j['kind'] in ('into', 'match'): ends[side] = close(j['kind'], given, t)
+        if j and j['kind'] in ('into', 'match'): ends[side] = close(j['kind'], given, t, side)
     turn = {'left': (-1, 0), 'right': (1, 0), 'up': (0, -1), 'down': (0, 1)}
     def at(t):
         L, T, roll, F, fs = base(t)
@@ -71,10 +77,15 @@ def shot(ctx, fn, cam=None, lens=50, fstop=.5, into=None, out_of=None, drift=1):
             if j['kind'] in ('into', 'match'): C, P = ends[side]; L = L.lerp(C, e); T = T.lerp(P, clamp(e*1.8)); F = F.lerp(P, e); fs = lerp(fs, max(fs, 1.4), e)
             if j['kind'] == 'sweep':  # both shots turn the same way: the picture leaves on one side and arrives from the other
                 x, z = turn[j.get('dir', 'left')]; g = e if side == 'leave' else -e; d = T - L; r = d.cross(Vector((0, 0, 1))).normalized()
-                R = Matrix.Rotation(x*g*2*math.atan(th)*.85, 3, 'Z') if x else Matrix.Rotation(z*g*2*math.atan(tv)*.55, 3, r)
+                R = Matrix.Rotation(x*g*2*math.atan(th)*.62, 3, 'Z') if x else Matrix.Rotation(z*g*2*math.atan(tv)*.42, 3, r)
                 T = L + R @ d; F = L + R @ (F-L)
         return L, T, roll, F, fs
     animate_camera(cam, at, ctx.f0, ctx.f1)
+    for o, t, to, h, drop in ctx.falls:  # a falling thing enters from above the picture, it never appears in the middle of it
+        if t < t0: continue
+        L, T, *_ = at(t); f = (T-L).normalized(); r = f.cross(Vector((0, 0, 1))).normalized(); u = r.cross(f); half = .5*max((*o.dimensions, .8 if o.instance_collection else 0))*max(o.scale); H = h
+        while H < 14 and (lambda d: d.dot(f) > 0 and d.dot(u)/d.dot(f) < tv*1.02)(to + Vector((0, 0, H-half)) - L): H += .3
+        if H > h: drop(H)
     for side, j in (('enter', ctx.enter), ('leave', ctx.leave)):
         if j and j['kind'] == 'flash': glow_cut(ctx, cam, side, j.get('color', '#FFE2B0'), th, tv)
         if j and j['kind'] == 'wipe': pass_by(ctx, cam, side, j.get('dir', 'left'), th, tv)
@@ -86,7 +97,7 @@ def glow_cut(ctx, cam, side, color, th, tv, D=.35):
     def strength(n, l): a, p = n.new('ShaderNodeAttribute'), n.new('ShaderNodeMath'); a.attribute_name = 'fade'; p.operation = 'POWER'; p.inputs[1].default_value = 1.6; l.new(a.outputs['Fac'], p.inputs[0]); return p.outputs[0]
     o = disc(name, 1, additive(name, color, 0, strength)); o.parent = cam; o.location = (0, tv*D*.15, -D); o.visible_shadow = o.visible_glossy = o.visible_diffuse = False
     e = (lambda t: ease_in(prog(t, ctx.t1-.30, ctx.t1))) if side == 'leave' else (lambda t: 1 - ease_out(prog(t, ctx.t0, ctx.t0+.50)))
-    glow_power(ctx, name, lambda t: .95*e(t)); animate(o, 'scale', lambda t: [tv*D*(.5 + 1.25*e(t))]*3, ctx.f0, ctx.f1)
+    glow_power(ctx, name, lambda t: 1.6*e(t)); animate(o, 'scale', lambda t: [tv*D*(.5 + 1.25*e(t))]*3, ctx.f0, ctx.f1)
 
 def pass_by(ctx, cam, side, dir, th, tv, D=1., T=.26):
     """Something from the idea's world passes right in front of the lens; the cut happens while it covers the whole picture."""
@@ -115,11 +126,18 @@ def impact(ctx, at, loc, material='wood', weight=1., near=(), dust=None, gain=1.
         animate(o, 'delta_location', lambda t, Q=Q: (0, 0, sum(.07*k*abs(w(t, a, 17)) for a, k, s in Q)), ctx.f0, ctx.f1)
     if dust: puff(ctx, at, loc, dust, weight)
 
+def appear(ctx, o, at):
+    """Hides an object completely until `at`. Use it only while the object is out of the picture or covered: nothing may pop into view."""
+    animate(o, 'hide_render', lambda t: t < at, ctx.f0, ctx.f1)
+
 def land(ctx, o, at, to, height=1.6, material='wood', weight=1., near=(), dust=None, spin=(0, 0, 0), squash=0., gain=1.):
-    """Falls with gravity, touches down at `at`, bounces a little and settles. squash .1-.2 for soft things. Causes an impact()."""
+    """Falls with gravity, touches down at `at`, bounces a little and settles. squash .1-.2 for soft things. Causes an impact().
+    It always starts above the picture: shot() raises the height when needed. Inside a shelf or under a roof use fling() from the side."""
     fall = .20 + .11*height**.5; S = tuple(o.scale); E = tuple(o.rotation_euler); to = Vector(to)
-    def z(t): k = t-at; return height*(1 - prog(t, at-fall, at)**2) if k < 0 else .055*height/weight**.5*abs(sin(pi*k/.17))*math.exp(-8*k)
-    animate(o, 'location', lambda t: to + Vector((0, 0, z(t))), ctx.f0, ctx.f1)
+    def drop(h):
+        def z(t): k = t-at; return h*(1 - prog(t, at-fall, at)**2) if k < 0 else .055*min(h, 2)/weight**.5*abs(sin(pi*k/.17))*math.exp(-8*k)
+        animate(o, 'location', lambda t: to + Vector((0, 0, z(t))), ctx.f0, ctx.f1)
+    drop(height); appear(ctx, o, at-fall); ctx.falls.append((o, at-fall, to, height, drop))
     if any(spin): animate(o, 'rotation_euler', lambda t: [e + q*(1-prog(t, at-fall, at)) + (.10*q*math.exp(-9*(t-at))*sin(26*(t-at)) if t > at else 0) for e, q in zip(E, spin)], ctx.f0, ctx.f1)
     if squash:
         def sq(t): k = t-at; return squash*math.exp(-8*k)*cos(22*k) if k >= 0 else -.35*squash*prog(t, at-fall, at)
@@ -135,7 +153,8 @@ def fling(ctx, o, at, a, b, arc=1., dur=.6, turn=(0, 0, 0), material=None, **k):
     if material: impact(ctx, at, b, material, **k)
 
 def pop(ctx, o, at, material=None, over=1.7, dur=.40, size=.6):
-    """Grows from nothing, a little too big, then settles. Reaches full size about at + .15."""
+    """Grows from nothing, a little too big, then settles. Only for small or glowing things (a spark, a sign, a bubble): solid objects must come from
+    somewhere, with land(), fling() from outside the picture, or from behind or below something."""
     S = tuple(o.scale); animate(o, 'scale', lambda t: [max(.001, s*back_out(prog(t, at-.08, at-.08+dur), over)) for s in S], ctx.f0, ctx.f1)
     if material: ctx.sound(at, material, .7, size)
 
@@ -150,13 +169,13 @@ def flicker(ctx, light, at, depth=.6):
     E = light.data.energy; animate(light.data, 'energy', lambda t: E*(1 - depth*math.exp(-9*(t-at))*abs(sin(31*(t-at))) if t > at else 1), ctx.f0, ctx.f1); ctx.mark(at)
 
 def title(ctx, s, m, width, at, loc=(0, 0, 0), style='drop', material='stone', depth=.2, bevel=.045, near=(), dust=None, label='title'):
-    """Solid 3D words standing on z = loc.z. Letters (Arabic: whole words) arrive one after another: 'drop' from above or 'rise' from below."""
-    L = text3d(s, m, width, depth, bevel); up = loc[2] - min(v.co.z for o in L for v in o.data.vertices); T = stagger(at, len(L), min(.08, .6/len(L)))
+    """Solid 3D words standing on z = loc.z. Letters (Arabic: whole words) arrive one after another: 'drop' from above or 'rise' from below. material: one sound, or several that take turns."""
+    L = text3d(s, m, width, depth, bevel); up = loc[2] - min(v.co.z for o in L for v in o.data.vertices); T = stagger(at, len(L), min(.08, .6/len(L))); M = [material] if isinstance(material, str) else material
     for i, (o, a) in enumerate(zip(L, T)):
         to = (loc[0], loc[1], up)
-        if style == 'drop': land(ctx, o, a, to, 2.2, material, .5 if i else 1, near if not i else (), dust if not i else None, gain=.55 if i else 1)
-        else: animate(o, 'location', lambda t, a=a: (to[0], to[1], lerp(up - width*.55, up, back_out((t-a)/.42, 1.9))), ctx.f0, ctx.f1); ctx.sound(a+.12, material, .5 if i else 1, .5 if i else 1)
-    ctx.text(label, L, T[-1]+.4); return L
+        if style == 'drop': land(ctx, o, a, to, 2.2, M[i % len(M)], .5 if i else 1, near if not i else (), dust if not i else None, gain=.55 if i else 1)
+        else: animate(o, 'location', lambda t, a=a: (to[0], to[1], lerp(up - width*.55, up, back_out((t-a)/.42, 1.9))), ctx.f0, ctx.f1); ctx.sound(a+.12, M[i % len(M)], .5 if i else 1, .5 if i else 1)
+    ctx.text(label, L, T[-1]+.4, s); return L
 
 # ---------- particles ----------
 def puff(ctx, at, loc, color, weight=1., n=26, spread=.9):

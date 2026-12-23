@@ -31,7 +31,7 @@ def reset(samples=32, scale=100):
     c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_use_gpu = bool(kind); c.denoising_prefilter = 'ACCURATE'
     c.max_bounces = 9; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 9
     c.use_light_tree = False  # few lights per set: plain sampling is 30-40% faster here
-    c.transparent_max_bounces = 8; c.caustics_refractive = False; c.caustics_reflective = False
+    c.transparent_max_bounces = 32; c.caustics_refractive = False; c.caustics_reflective = False
     c.sample_clamp_indirect = 4; c.sample_clamp_direct = 12; c.blur_glossy = .5
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = 1080, 1920, scale
     s.render.use_persistent_data = True
@@ -39,7 +39,7 @@ def reset(samples=32, scale=100):
     s.render.fps = 30; s.render.image_settings.compression = 15
     s.view_settings.view_transform = 'Khronos PBR Neutral'
     bloom(s)
-    MATS.clear()
+    MATS.clear(); GROWN.clear()
     return s
 
 def bloom(s):
@@ -286,9 +286,11 @@ ease_out = lambda x: 1 - (1 - clamp(x)) ** 3
 smooth = lambda x: clamp(x) ** 2 * (3 - 2 * clamp(x))
 def back_out(x, s=1.7): x = clamp(x) - 1; return 1 + (s + 1) * x**3 + s * x**2
 
+GROWN = {}  # objects whose size starts at nothing, for the craft report
 def animate(idb, path, fn, f0, f1, fps=30):
     """Key idb.path = fn(t) on every frame of [f0-1, f1+1]."""
     fr = np.arange(f0 - 1, f1 + 2); Y = np.array([np.atleast_1d(np.asarray(fn(f / fps), float)) for f in fr])
+    if path in ('scale', 'delta_scale') and Y.min() < .05: GROWN[idb.name] = float(Y.max())
     ad = idb.animation_data_create()
     if not ad.action: ad.action = bpy.data.actions.new('a')
     for i in range(Y.shape[1]):
