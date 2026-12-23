@@ -50,6 +50,11 @@ window.setup = async (data) => {
   for (const f of ['800 40px Inter', 'italic 40px ISerif', '800 40px Cairo', '700 40px Amiri', '40px Plex']) await document.fonts.load(f, data.spec.lang === 'ar' ? 'ا' : 'a');
 
   const canvas = document.getElementById('c');
+  if (data.plates) { // final mode: the 3D picture is a ready-made image, only captions and HUD are drawn here
+    canvas.width = W; canvas.height = H;
+    beats = data.timeline.beats.map((beat) => ({ beat }));
+    return { gpu: 'plates', events: [] };
+  }
   R = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
   R.setPixelRatio(1); R.setSize(W, H, false);
   canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
@@ -181,9 +186,31 @@ function captions(t) {
 
 function rectOf(el) { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; }
 
-window.frame = async (fi) => {
+// captions + HUD, with their boxes for the safe-area / overlap check
+function overlay(fi, T, b) {
+  const li = captions(T);
+  document.getElementById('hl').textContent = `${D.spec.title} / ${b.chapter || b.scene}`;
+  document.getElementById('hr').textContent = `frame ${String(fi).padStart(4, '0')} of ${String(D.frames).padStart(4, '0')}`;
+
+  // report text boxes for the safe-area / overlap check
+  const boxes = [];
+  if (li !== null) {
+    const words = [...document.getElementById('capline').children];
+    const vis = words.filter((w) => w.style.opacity !== '0');
+    if (vis.length) boxes.push({ kind: 'caption', line: li, rect: rectOf(document.getElementById('capline')), visibleWords: vis.length });
+  }
+  boxes.push({ kind: 'hud', rect: rectOf(document.getElementById('hl')) }, { kind: 'hud', rect: rectOf(document.getElementById('hr')) });
+  return { boxes };
+}
+
+window.frame = async (fi, plate) => {
   const fps = D.fps, T = fi / fps;
   const ib = beatAt(T), sb = beats[ib], b = sb.beat;
+  if (plate) {
+    const img = new Image(); img.src = plate; await img.decode();
+    document.getElementById('c').getContext('2d').drawImage(img, 0, 0, W, H);
+    return { beat: ib, whip: 0, boxes: overlay(fi, T, b).boxes };
+  }
   const nearCut = (ib < beats.length - 1 && T > b.t1 - WHIP - 0.05) || (ib > 0 && T < b.t0 + WHIP + 0.05);
   const N = nearCut ? (D.draft ? 10 : 18) : (D.draft ? 4 : 8);
   const shutter = nearCut ? 1.0 : 0.5;
@@ -203,19 +230,7 @@ window.frame = async (fi) => {
   R.setRenderTarget(null);
   composer.render();
 
-  // overlay: captions + HUD
-  const li = captions(T);
-  document.getElementById('hl').textContent = `${D.spec.title} / ${b.chapter || b.scene}`;
-  document.getElementById('hr').textContent = `frame ${String(fi).padStart(4, '0')} of ${String(D.frames).padStart(4, '0')}`;
-
-  // report text boxes for the safe-area / overlap check
-  const boxes = [];
-  if (li !== null) {
-    const words = [...document.getElementById('capline').children];
-    const vis = words.filter((w) => w.style.opacity !== '0');
-    if (vis.length) boxes.push({ kind: 'caption', line: li, rect: rectOf(document.getElementById('capline')), visibleWords: vis.length });
-  }
-  boxes.push({ kind: 'hud', rect: rectOf(document.getElementById('hl')) }, { kind: 'hud', rect: rectOf(document.getElementById('hr')) });
+  const { boxes } = overlay(fi, T, b);
   // text is only 'held' (and checked) when the camera is not whipping
   for (const tx of sb.texts && !nearCut ? sb.texts(T) : []) {
     const box = new THREE.Box3().setFromObject(tx.obj);

@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // idea2reel: spec JSON (written by Claude from a one-sentence idea) -> out/<name>.mp4
-// usage: node src/cli.js ideas/<name>.json [--lang en|ar] [--draft] [--stills 1.5,3,8.2] [--any-length]
+// usage: node src/cli.js ideas/<name>.json [--lang en|ar] [--draft | --final] [--stills 1.5,3,8.2] [--any-length]
+// --draft: fast 540x960 (Three.js). --final: Blender Cycles, only after the draft passed `npm run check`; resumes if interrupted.
+// --excerpt 5: only the opening scenes, up to 5 s, as out/<name>.excerpt.mp4.
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
@@ -9,6 +11,7 @@ const { render } = require('./render');
 const { mixAudio } = require('./audio');
 const { isArabic } = require('./text');
 const { validate } = require('./spec');
+const { renderFinal, draftProblem, excerpt } = require('./final');
 
 const ROOT = path.join(__dirname, '..');
 
@@ -29,12 +32,19 @@ async function main() {
   const name = spec.name;
   const draft = !!a.draft || !!a.stills;
   const W = draft ? 540 : 1080, H = draft ? 960 : 1920, fps = 30;
-  const work = path.join(ROOT, 'build', name);
+  const clip = a.excerpt ? Number(a.excerpt) : 0;
+  const outName = name + (clip ? '.excerpt' : '');
+  const work = path.join(ROOT, 'build', outName);
   fs.mkdirSync(work, { recursive: true });
   fs.mkdirSync(path.join(ROOT, 'out'), { recursive: true });
 
+  if (a.final) {
+    const why = draftProblem(a._[0], path.join(ROOT, 'build', name));
+    if (why) throw new Error(`final render refused: ${why}. Run --draft, then npm run check -- out/${name}.draft.mp4`);
+  }
   console.log(`[1/4] voice + word timings (${spec.lang})`);
-  const tl = await buildTimeline(spec, path.join(ROOT, 'build', 'tts-cache'), { anyLength: !!a['any-length'] });
+  let tl = await buildTimeline(spec, path.join(ROOT, 'build', 'tts-cache'), { anyLength: !!a['any-length'] });
+  if (clip) tl = excerpt(tl, clip);
   console.log(`      ${tl.duration.toFixed(2)} s, ${tl.lines.length} lines, speed ${tl.speed.toFixed(2)}`);
   const { voice, ...tlJson } = tl;
   fs.writeFileSync(path.join(work, 'timeline.json'), JSON.stringify(tlJson, null, 1));
@@ -48,7 +58,7 @@ async function main() {
 
   console.log(`[2/4] render ${W}x${H} @ ${fps} fps`);
   const video = path.join(work, 'video.mp4');
-  const rep = await render({ spec, timeline: tl, W, H, fps, draft, video });
+  const rep = a.final ? await renderFinal({ spec, timeline: tl, fps, work, video }) : await render({ spec, timeline: tl, W, H, fps, draft, video });
   fs.writeFileSync(path.join(work, 'render.json'), JSON.stringify(rep));
   console.log(`      ${rep.frames} frames in ${rep.seconds.toFixed(0)} s on ${rep.mode}`);
   if (rep.errors.length) console.log('      browser errors:', rep.errors.slice(0, 5));
@@ -57,7 +67,7 @@ async function main() {
   const audio = mixAudio(tl, spec, rep.events, work);
 
   console.log('[4/4] mux');
-  const out = path.join(ROOT, 'out', `${name}${draft ? '.draft' : ''}.mp4`);
+  const out = path.join(ROOT, 'out', `${outName}${draft ? '.draft' : ''}.mp4`);
   execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', video, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-ar', '48000', '-t', tl.duration.toFixed(3), '-movflags', '+faststart', out]);
   fs.copyFileSync(a._[0], path.join(work, 'spec.json'));
   console.log(`done: ${path.relative(process.cwd(), out)}`);

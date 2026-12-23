@@ -6,5 +6,8 @@ Idea -> 1080x1920 30-45 s promo video, rendered from code (Three.js in headless 
 - `ideas/*.json` specs, validated by `src/spec.js`. Scenes live in `src/render/scenes.js` (`SCENES` map).
 - Checks: `npm run check -- <video>` (format, frames, loudness, speech, caption sync, safe area, Arabic) and `npm run compare` (no shared sentences/heroes/scene order between ideas). Never weaken a check to make it pass.
 - Drafts: `--draft` (540x960). Look at frames: `npm run look -- <video> build/<name>/timeline.json`.
+- Two modes: `--draft` (Three.js, 540x960: timing and motion) and `--final` (Blender Cycles: `src/final.js` -> `cycles/render.py`, models per idea in `ideas/<name>.py`). Final refuses to start until `npm run check` passed on that spec's draft (only the draft's size may fail). Every frame is saved in `build/<name>/frames/`; the same command resumes. `--excerpt 5` renders only the opening.
+- Cycles stills: `.venv-bpy/bin/python cycles/still.py <spec> build/<name>/timeline.json 50 32 <frames>`; flicker: `cycles/noise.py`.
+- `src/timeline.js`, `src/tts.js` and `tools/asr.py` are part of the voice cache key: editing them regenerates every voice line and shifts timing.
 - Never write API keys to files; never draw real brand logos; `reference/` is private and git-ignored.
 - `PROGRESS.md` is the improvement log.

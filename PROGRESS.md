@@ -171,3 +171,13 @@ Time per 1080x1920 frame, moving camera, motion blur, 64 samples + OpenImageDeno
 hero 8.8 s, name 6.7 s, many 18.7 s (first frame ~1 s more). 993 frames: about 2.5-3.2 h (three.js: about 2.5 min).
 Not tested: flicker between frames, the other 9 scenes, Arabic text in Blender.
 CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, about 19 h or more per video.
+
+## Blender final mode (approved look; bottle and study-planner videos then stopped by the user)
+- Speed, 1080x1920, RTX 5050 Laptop: hero 8.8 -> 3.0 s, name 6.7 -> 2.4 s, hundreds of bottles 18.7 -> 4.5 s per frame
+  (light tree off, small glows not sampled as lights, 32 samples, fewer bounces, simpler distant bottles). Real clip: 3.5 s average.
+- New name set (five nested plaster portals), hidden transition through the bottle's water, 3D text with exact outlines
+  (HarfBuzz + shapely; refuses to render a letter with open edges), Arabic still with joined letters.
+- `--final` saves every frame, resumes after a kill (tested), and refuses to start before the draft passes.
+- Flicker (consecutive frames against 256-sample references): mean 1.1-1.8 of 255 levels, worst 11-18 on wet drops.
+- Voice cache key includes `src/timeline.js`: editing it regenerates the voice (cost one caption word its timing; reverted).
+- Not finished: the last bottle clip (raised letters) was stopped at the change of plan.

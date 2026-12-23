@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const { execFileSync, spawnSync } = require('child_process');
 const { measureLoudness } = require('../src/audio');
+const { hash } = require('../src/final');
 
 const ROOT = path.join(__dirname, '..');
 const video = process.argv[2];
@@ -22,6 +23,11 @@ const v = pr.streams.find((s) => s.codec_type === 'video'), a = pr.streams.find(
 const vd = parseFloat(v.duration), ad = parseFloat(a?.duration ?? 0), fps = v.r_frame_rate.split('/').reduce((n, d) => n / d);
 check('format', v.width === 1080 && v.height === 1920 && Math.abs(fps - 30) < 0.01 && vd >= 30 && vd <= 45 && v.codec_name === 'h264' && a?.codec_name === 'aac' && Math.abs(vd - ad) <= 0.1,
   `${v.width}x${v.height} ${fps}fps ${vd.toFixed(2)}s ${v.codec_name}+${a?.codec_name} |v-a|=${Math.abs(vd - ad).toFixed(3)}s`);
+
+const formatIssues = [
+  [v.width === 1080 && v.height === 1920, 'size'], [vd >= 30 && vd <= 45, 'length'],
+  [Math.abs(fps - 30) < 0.01 && v.codec_name === 'h264' && a?.codec_name === 'aac' && Math.abs(vd - ad) <= 0.1, 'streams'],
+].filter(([ok]) => !ok).map(([, id]) => id);
 
 // 2. black / empty / frozen frames, console errors
 const lav = (f) => spawnSync('ffmpeg', ['-hide_banner', '-nostats', '-i', video, '-vf', f, '-an', '-f', 'null', '-'], { encoding: 'utf8', maxBuffer: 1 << 28 }).stderr;
@@ -112,7 +118,7 @@ check('safe-area', outF.length === 0 && ovF.length === 0, `frames with text outs
     check('arabic', probs.length === 0 && dir === 'rtl', `${words.length} words checked in Cairo + Amiri; caption dir=${dir}; ${probs.length ? probs.slice(0, 5).join('; ') : 'all joined, right-to-left'}`);
   } else check('arabic', true, 'n/a (English reel)');
 
-  const out = { video, results, loudness: L, asrWords: asr.length, captionErrors: errs };
+  const out = { video, specHash: hash(path.join(work, 'spec.json')), formatIssues, results, loudness: L, asrWords: asr.length, captionErrors: errs };
   fs.writeFileSync(path.join(work, 'check.json'), JSON.stringify(out, null, 1));
   for (const r of results) console.log(`${r.pass ? 'PASS' : 'FAIL'}  ${r.id.padEnd(14)} ${r.detail}`);
   const ok = results.every((r) => r.pass);

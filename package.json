@@ -4,6 +4,7 @@
   "description": "One sentence in, a finished 3D vertical reel out.",
   "scripts": {
     "setup": "bash scripts/setup.sh",
+    "setup:final": "bash scripts/setup-final.sh",
     "reel": "node src/cli.js",
     "check": "node tools/check.js",
     "look": "node tools/look.js",

@@ -9,3 +9,5 @@ reference/
 assets/fonts/*.ttf
 .venv-bpy/
 __pycache__/
+# community logo: used in renders, not ours to publish
+assets/saic-logo*.png

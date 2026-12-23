@@ -7,7 +7,7 @@ const { chromium } = require('playwright-core');
 const { shape } = require('./text');
 
 const ROOT = path.join(__dirname, '..');
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.ttf': 'font/ttf', '.json': 'application/json', '.wasm': 'application/wasm' };
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.ttf': 'font/ttf', '.json': 'application/json', '.png': 'image/png', '.wasm': 'application/wasm' };
 
 function serve() {
   return new Promise((res) => {
@@ -57,7 +57,7 @@ async function render(opts) {
   await page.exposeFunction('__shape', (text, o) => shape(text, o));
   await page.goto(`http://127.0.0.1:${srv.address().port}/src/render/index.html`);
   await page.waitForFunction(() => typeof window.setup === 'function');
-  const data = { W, H, fps, frames, draft: !!opts.draft, spec, timeline: { duration: timeline.duration, beats: timeline.beats, lines: timeline.lines } };
+  const data = { W, H, fps, frames, draft: !!opts.draft, plates: !!opts.plates, spec, timeline: { duration: timeline.duration, beats: timeline.beats, lines: timeline.lines } };
   const setup = await page.evaluate((d) => window.setup(d), data);
   console.log(`renderer: ${setup.gpu} (${mode})`);
   const cdp = await page.context().newCDPSession(page);
@@ -76,7 +76,9 @@ async function render(opts) {
       '-c:v', 'libx264', '-preset', opts.draft ? 'veryfast' : 'slow', '-crf', opts.draft ? '22' : '16', '-pix_fmt', 'yuv420p', '-r', String(fps), opts.video], { stdio: ['pipe', 'inherit', 'inherit'] });
     const done = new Promise((res, rej) => ff.on('close', (c) => (c ? rej(new Error('ffmpeg failed')) : res())));
     for (let i = 0; i < frames; i++) {
-      const r = await page.evaluate((k) => window.frame(k), i);
+      const plate = opts.plates && '/' + path.relative(ROOT, opts.plates[i]);
+      const r = await page.evaluate(([k, p]) => window.frame(k, p), [i, plate && plate + '.png']);
+      if (plate) r.boxes.push(...JSON.parse(fs.readFileSync(opts.plates[i] + '.json')));
       report.boxes.push({ f: i, beat: r.beat, boxes: r.boxes });
       const jpg = await grab();
       if (!ff.stdin.write(jpg)) await new Promise((res) => ff.stdin.once('drain', res));

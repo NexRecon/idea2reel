@@ -1,11 +1,11 @@
-"""Look-test kit: Cycles materials, lathe modelling and the detailed Aquin bottle. Units: bottle is ~2.7 high."""
-import bpy, math, os, random, time
+"""Shared Blender Cycles kit for final renders: fast settings, materials, modelling, 3D text and baked animation."""
+import bpy, json, math, os, random, subprocess
 import numpy as np
 from mathutils import Vector, Matrix
 from math import pi, sin, cos
 
-FONT = 'build/looktest/Inter-XBold.ttf'
-PAL = dict(red='#E8402F', orange='#F09A4A', cream='#F6F1DE', blue='#2F6FE0', dark='#0C1220')
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PAL = {}  # palette names -> hex, set per idea
 
 def rgb(h):
     if not isinstance(h, str): return tuple(h) + (1,) if len(h) == 3 else tuple(h)
@@ -14,23 +14,30 @@ def rgb(h):
     return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c) + (1,)
 
 # ---------- render setup ----------
-def reset(samples=256, scale=100):
+def reset(samples=32, scale=100):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     p = bpy.context.preferences.addons['cycles'].preferences
-    p.compute_device_type = 'OPTIX'; p.refresh_devices()
-    for d in p.devices: d.use = d.type == 'OPTIX'
+    kind = None
+    for t in ('OPTIX', 'CUDA', 'HIP', 'ONEAPI', 'METAL') if not os.environ.get('REEL_SOFTWARE') else ():
+        try: p.compute_device_type = t
+        except TypeError: continue
+        p.refresh_devices()
+        if any(d.type == t for d in p.devices): kind = t; break
+    for d in p.devices: d.use = d.type == kind
     s.render.engine = 'CYCLES'
     c = s.cycles
-    c.device = 'GPU'; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .02
-    c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_use_gpu = True; c.denoising_prefilter = 'ACCURATE'
-    c.max_bounces = 14; c.diffuse_bounces = 3; c.glossy_bounces = 5; c.transmission_bounces = 14
-    c.transparent_max_bounces = 16; c.caustics_refractive = False; c.caustics_reflective = False
+    c.device = 'GPU' if kind else 'CPU'; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .02
+    c.use_denoising = True; c.denoiser = 'OPENIMAGEDENOISE'; c.denoising_use_gpu = bool(kind); c.denoising_prefilter = 'ACCURATE'
+    c.max_bounces = 9; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.transmission_bounces = 9
+    c.use_light_tree = False  # few lights per set: plain sampling is 30-40% faster here
+    c.transparent_max_bounces = 8; c.caustics_refractive = False; c.caustics_reflective = False
     c.sample_clamp_indirect = 4; c.sample_clamp_direct = 12; c.blur_glossy = .5
     s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = 1080, 1920, scale
     s.render.use_persistent_data = True
-    s.view_settings.view_transform = os.environ.get('VIEW', 'Khronos PBR Neutral')
-    s.view_settings.look = os.environ.get('LOOK', 'None')
+    s.render.use_motion_blur = True; s.render.motion_blur_shutter = .5
+    s.render.fps = 30; s.render.image_settings.compression = 15
+    s.view_settings.view_transform = 'Khronos PBR Neutral'
     bloom(s)
     MATS.clear()
     return s
@@ -76,7 +83,7 @@ def add(data, coll=None):
 # ---------- materials ----------
 MATS = {}
 def mat(name, color='#ffffff', rough=.4, metal=0, coat=0, trans=0, ior=1.5, emit=0, sss=0, bump=0, bscale=40,
-        rvar=0, aniso=0, vary=None, sheen=0, stretch=None):
+        rvar=0, aniso=0, vary=None, sheen=0, stretch=None, lamp=False):
     """Principled material. bump/rvar add fine surface noise; vary = colours picked per object."""
     if name in MATS: return MATS[name]
     m = bpy.data.materials.new(name); m.use_nodes = True
@@ -112,15 +119,27 @@ def mat(name, color='#ffffff', rough=.4, metal=0, coat=0, trans=0, ior=1.5, emit
         lp, tr, mx = n.new('ShaderNodeLightPath'), n.new('ShaderNodeBsdfTransparent'), n.new('ShaderNodeMixShader')
         tr.inputs[0].default_value = tuple(.35 + .65 * c for c in rgb(color)[:3]) + (1,)
         l.new(lp.outputs['Is Shadow Ray'], mx.inputs[0]); l.new(b.outputs[0], mx.inputs[1]); l.new(tr.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], out.inputs[0])
+    m.cycles.emission_sampling = 'AUTO' if lamp else 'NONE'  # small glows are only seen, not sampled as lights
     MATS[name] = m
     return m
 
 def steel(): return mat('steel', '#C9CDD4', .2, 1, aniso=.6, rvar=.07, bscale=30, stretch=(1, 1, 14))
+def thin():
+    """Distant glass: a tinted see-through shell with a fresnel shine, no refraction."""
+    if 'thin' in MATS: return MATS['thin']
+    m = bpy.data.materials.new('thin'); m.use_nodes = True; n, l = m.node_tree.nodes, m.node_tree.links; n.clear()
+    o, mx, t, g, w = (n.new('ShaderNode' + x) for x in ('OutputMaterial', 'MixShader', 'BsdfTransparent', 'BsdfGlossy', 'LayerWeight'))
+    t.inputs[0].default_value = rgb('#CFE8FF'); g.inputs['Roughness'].default_value = .04; w.inputs[0].default_value = .35
+    l.new(w.outputs['Fresnel'], mx.inputs[0]); l.new(t.outputs[0], mx.inputs[1]); l.new(g.outputs[0], mx.inputs[2]); l.new(mx.outputs[0], o.inputs[0])
+    MATS['thin'] = m; return m
+
+def far_water(): return mat('farwater', '#4AA6F0', .05, coat=1, emit=.28)
+
 def water(): return mat('water', '#BFE9FF', 0, trans=1, ior=1.33)
 def clear(): return mat('clear', '#F4FCFF', 0, trans=1, ior=1.48)
 
-def glow_gradient(name, top, bottom, z0, z1, power):
-    m = mat(name, top, .5, emit=power); n, l = m.node_tree.nodes, m.node_tree.links
+def glow_gradient(name, top, bottom, z0, z1, power, lamp=False):
+    m = mat(name, top, .5, emit=power, lamp=lamp); n, l = m.node_tree.nodes, m.node_tree.links
     g, s, mr, r = (n.new('ShaderNode' + x) for x in ('NewGeometry', 'SeparateXYZ', 'MapRange', 'ValToRGB'))
     mr.inputs['From Min'].default_value = z0; mr.inputs['From Max'].default_value = z1
     r.color_ramp.elements[0].color = rgb(bottom); r.color_ramp.elements[1].color = rgb(top)
@@ -172,15 +191,6 @@ def bake(o, bev, seg=3):
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me
     me.shade_smooth(); me.set_sharp_from_angle(angle=1.0)
 
-def text(s, m, size=1, depth=.12, bevel=.03, coll=None, res=10):
-    c = bpy.data.curves.new(s, 'FONT'); c.body = s; c.font = bpy.data.fonts.load(FONT, check_existing=True)
-    c.size = size; c.extrude = depth; c.bevel_depth = bevel; c.bevel_resolution = 5; c.offset = -bevel * .6; c.resolution_u = res
-    c.align_x = 'CENTER'
-    t = add(c, coll); dg = bpy.context.evaluated_depsgraph_get(); dg.update()
-    me = bpy.data.meshes.new_from_object(t.evaluated_get(dg)); bpy.data.objects.remove(t)
-    me.materials.clear(); me.materials.append(m); me.shade_smooth(); me.set_sharp_from_angle(angle=.6)
-    return add(me, coll)
-
 def scatter_mesh(name, items, m, coll=None, sub=2):
     """Many small spheres joined in one mesh. items: (4x4 matrix)."""
     import bmesh
@@ -189,96 +199,6 @@ def scatter_mesh(name, items, m, coll=None, sub=2):
     V = np.concatenate([bv @ np.array(M.to_3x3()).T + np.array(M.translation) for M in items])
     F = np.concatenate([bf + i*len(bv) for i in range(len(items))])
     return mesh(name, V, F.tolist(), m, coll=coll)
-
-# ---------- the bottle ----------
-BODY = [(.0, .80, 0), (.415, .80, .03), (.43, .84, .02), (.43, 1.46, .22), (.285, 1.76, .12), (.275, 1.94, 0)]
-def body_r(z):
-    p = fillet(BODY, 12)
-    return float(np.interp(z, [q.y for q in p], [q.x for q in p]))
-
-def bottle(coll_name, sleeve='blue', cap='cream', accent='red', glow='#19B4FF', level=1.5, wet=0, power=9, seed=1, label=True, wet_sleeve=True):
-    C = bpy.data.collections.new(coll_name); rnd = random.Random(seed); st = steel()
-    rub = mat('rubber'+sleeve, sleeve, .5, bump=.06, bscale=220, sheen=.15)
-    pl = mat('plastic'+cap, cap, .28, coat=.6, sss=.05, bump=.015, bscale=300)
-    ac = mat('accent'+accent, accent, .35, coat=.4)
-    blk = mat('black', '#0A0C12', .3, coat=.5)
-    # base: steel foot, fluted silicone sleeve with a smooth lip
-    lathe('foot', [(0,-.03),(.36,-.03,.015),(.40,0,.01),(.40,.03,0)], st, coll=C)
-    flute = lambda a, r, z: -.011 * (.5 - .5*cos(a*44)) ** .6 * min(1, max(0, (z-.07)/.04), max(0, (.53-z)/.04)) if r > .4 else 0
-    lathe('sleeve', [(.34,.01),(.42,.01,.04),(.445,.10,.03),(.445,.3),(.445,.52,.01),(.445,.585,.02),(.42,.60,.01),(.38,.60)], rub, 528, flute, C, 8)
-    # glow ring between two knurled bezels
-    kn = lambda a, r, z: -.005 * (.5 - .5*cos(a*120)) if r > .44 else 0
-    lathe('bez1', [(.38,.60),(.438,.60,.006),(.449,.608,.008),(.449,.645,.008),(.436,.652,.004),(.40,.652)], st, 720, kn, C, 4)
-    lathe('ring', [(.40,.654),(.434,.654,.012),(.442,.675,.02),(.442,.735,.02),(.434,.752,.012),(.40,.752)], mat('glow'+glow, glow, .3, emit=power), coll=C)
-    lathe('bez2', [(.40,.754),(.436,.754,.004),(.449,.762,.008),(.449,.80,.008),(.438,.81,.006),(.38,.81)], st, 720, kn, C, 4)
-    lathe('floorlight', [(0,.812),(.37,.812)], mat('glowin'+glow, glow, .5, emit=power*.5), coll=C)
-    # double-walled glass with water
-    lathe('glass', BODY + [(.245,1.94,.01),(.25,1.76,.10),(.395,1.45,.20),(.395,.86,.03),(.36,.83,.02),(0,.83)], mat('glass', '#CFE8FF', 0, trans=1, ior=1.47), 160, coll=C, seg=12)
-    ri = lambda z: float(np.interp(z, [.83,.87,1.40,1.52,1.70], [.36,.397,.397,.355,.27]))
-    lathe('water', [(0,.832),(.34,.832,.02),(.397,.88,.02)] + [(ri(z), z) for z in np.linspace(.95, level, 10)] + [(ri(level)-.012, level-.012, .01), (0, level-.012)], water(), 160, coll=C)
-    # collar, gasket, ribbed cap
-    lathe('collar', [(.27,1.86),(.30,1.86,.008),(.305,1.88,.006),(.296,1.892,.004),(.305,1.904,.006),(.305,1.945,.008),(.27,1.95)], st, coll=C)
-    lathe('gasket', [(.27,1.95),(.31,1.95,.012),(.31,1.982,.012),(.27,1.982)], ac, coll=C)
-    rib = lambda a, r, z: -.014 * (.5 - .5*cos(a*44)) ** .6 * min(1, max(0, (z-2.03)/.03), max(0, (2.25-z)/.03)) if r > .3 else 0
-    lathe('cap', [(.27,1.985),(.322,1.985,.012),(.326,2.02,.01),(.326,2.06),(.326,2.14),(.326,2.22),(.326,2.27),(.322,2.33,.05),(.235,2.345,.012),(.228,2.325,.006),(0,2.325)], pl, 560, rib, C, 8)
-    lathe('capdisc', [(.222,2.322),(.222,2.334,.006),(.12,2.340,.004),(.112,2.330,.004),(0,2.330)], st, coll=C)
-    lathe('button', [(.105,2.328),(.105,2.350,.012),(0,2.356)], ac, coll=C)
-    # carry strap: rounded band sweeping between two pivots
-    v, f, N, K = [], [], 72, 20
-    for i in range(N+1):
-        t = pi*i/N; c = Vector((-cos(t)*.352, 0, 2.15 + (sin(t)**.62)*.50)); e = .012
-        t2 = min(pi, t+.01) if t < pi-.02 else t; t1 = t2-.01
-        P = lambda q: Vector((-cos(q)*.352, 0, 2.15 + (max(0, sin(q))**.62)*.50))
-        d = (P(max(.012,t2)) - P(max(.002,t1))).normalized(); nrm = Vector((-d.z, 0, d.x))
-        w = .062 + .012*abs(cos(t))
-        for k in range(K):
-            a = 2*pi*k/K; ca, sa = cos(a), sin(a); sq = lambda x: math.copysign(abs(x)**.45, x)
-            v.append(c + nrm*sq(ca)*.018 + Vector((0, sq(sa)*w, 0)))
-    for i in range(N):
-        for k in range(K): j=(k+1)%K; f.append((i*K+k, i*K+j, (i+1)*K+j, (i+1)*K+k))
-    f += [tuple(range(K)), tuple(range(N*K, N*K+K))]
-    mesh('strap', v, f, mat('strap'+sleeve, sleeve, .42, coat=.2, bump=.03, bscale=200), coll=C)
-    for s in (-1, 1):  # pivots with a slotted screw
-        for nm, pr, mm in (('piv', [(0,0),(.066,0,.0),(.066,.03,.012),(.045,.036,.004),(.042,.030,.003),(0,.030)], st), ('scr', [(.034,.028),(.034,.040,.008),(0,.042)], st)):
-            o = lathe(nm, pr, mm, 48, coll=C); o.rotation_euler = (0, s*pi/2, 0); o.location = (s*.355, 0, 2.165)
-        o = box('slot', (.004, .05, .009), .001, blk, C, 1); o.location = (s*.3975, 0, 2.165)
-    if label:  # printed name and level marks, wrapped on the glass
-        pr = mat('print', '#10204A', .4, coat=.3)
-        t = text('Aquin', pr, .17, .0006, 0, C, 8); wrap(t, 1.10)
-        me = bpy.data.meshes.new('ticks'); v, f = [], []
-        for i in range(17):
-            z = .92 + i*.034; w = .075 if i % 4 == 0 else .04
-            for j in range(6):
-                a0, a1 = (.60 + w*2.2*j/6), (.60 + w*2.2*(j+1)/6); k = len(v)
-                for a, zz in ((a0,z),(a1,z),(a1,z+.0055),(a0,z+.0055)):
-                    r = body_r(zz)+.0015; v.append((r*sin(a), -r*cos(a), zz))
-                f.append((k,k+1,k+2,k+3))
-        mesh('ticks', v, f, pr, coll=C)
-    card(C, .47, .84, level, 1.05)
-    # tiny status lights on the sleeve lip
-    dots = [Matrix.Translation((.446*sin(a), -.446*cos(a), .553)) @ Matrix.Diagonal((.009,.009,.009,1)) for a in (-.09, 0, .09)]
-    scatter_mesh('dots', dots, mat('dot', '#BDF3FF', .3, emit=6), C)
-    if wet:
-        it = []
-        for i in range(wet):
-            z = rnd.uniform(.83, 1.90) if not wet_sleeve or rnd.random() < .82 else rnd.uniform(.12, .56)
-            a = rnd.uniform(0, 2*pi); s = min(.024, .0032 * rnd.paretovariate(1.5))
-            if 1.02 < z < 1.30 and abs(a - 1.5*pi) < .62: continue  # keep the printed name readable
-            r = body_r(z) if z > .8 else .441
-            sl = 0 if z < .8 else (body_r(z+.01)-body_r(z-.01))/.02
-            nrm = Vector((cos(a), sin(a), -sl)).normalized()
-            q = nrm.to_track_quat('Z', 'Y').to_matrix().to_4x4()
-            it.append(Matrix.Translation(Vector((r*cos(a), r*sin(a), z))) @ q @ Matrix.Diagonal((s*rnd.uniform(.8,1.1), s*rnd.uniform(1,1.5), s*.55, 1)))
-        for i in range(wet // 110):  # runs of water sliding down
-            a, z = rnd.choice((rnd.uniform(-pi, -2.3), rnd.uniform(-.85, 0))), rnd.uniform(1.15, 1.45); L = rnd.uniform(.1, .28)
-            for k in range(26):
-                zz = z - L*k/25; aa = a + .02*sin(k*.5+i); r = body_r(zz); s = .0045 + .010*(k/25)**6
-                it.append(Matrix.Translation((r*cos(aa), r*sin(aa), zz)) @ Vector((cos(aa), sin(aa), 0)).to_track_quat('Z','Y').to_matrix().to_4x4() @ Matrix.Diagonal((s, s*1.8, s*.6, 1)))
-        scatter_mesh('drops', it, water(), C, 2)
-        bub = [Matrix.Translation((rr*cos(a), rr*sin(a), rnd.uniform(.87, level-.03))) @ Matrix.Scale(rnd.uniform(.003,.011), 4)
-               for a, rr in ((rnd.uniform(0, 2*pi), .37*rnd.random()**.5) for _ in range(120))]
-        scatter_mesh('bubbles', bub, mat('air', '#FFFFFF', 0, trans=1, ior=.75), C)
-    return C
 
 def card(C, r, z0, z1, half, color='#A9E2FF', power=1.0):
     """Studio 'back card': a soft light behind clear liquid that only refracted rays can see, so water glows instead of going dark."""
@@ -300,18 +220,145 @@ def card(C, r, z0, z1, half, color='#A9E2FF', power=1.0):
     o.visible_camera = o.visible_diffuse = o.visible_glossy = o.visible_shadow = False
     return o
 
-def wrap(o, z0):
-    for v in o.data.vertices:
-        x, y, z = v.co; zz = z0 + y; r = body_r(zz) + .0015 + z; a = x / .43
-        v.co = (r*sin(a), -r*cos(a), zz)
-    o.data.update()
-
 def place(coll, loc=(0,0,0), rz=0, s=1, tilt=(0,0)):
     e = bpy.data.objects.new('i', None); e.instance_type = 'COLLECTION'; e.instance_collection = coll
     e.location = loc; e.rotation_euler = (tilt[0], tilt[1], rz); e.scale = (s, s, s)
     bpy.context.scene.collection.objects.link(e); return e
 
-def render(path):
-    s = bpy.context.scene; s.render.filepath = bpy.path.abspath(path) if path.startswith('/') else __import__('os').path.abspath(path)
-    t = time.time(); bpy.ops.render.render(write_still=True); d = time.time() - t
-    print(f'RENDER {path} {d:.1f}s', flush=True); return d
+
+def portal(y, hw, top, th, m, n=5, bev=.09):
+    """A thick wall with a tall rounded opening (superellipse). Several in a row make a deep set."""
+    N, cz, hh = 160, (top - 1) / 2, (top + 1) / 2
+    C = [Vector((math.copysign(abs(cos(a))**(2/n), cos(a))*hw, cz + math.copysign(abs(sin(a))**(2/n), sin(a))*hh)) for a in (2*pi*i/N for i in range(N))]
+    sec = fillet([(9, 0), (0, 0, bev), (0, th, bev), (9, th)], 6); v, f, K = [], [], 0
+    for i in range(N):
+        t = (C[(i+1) % N] - C[i-1]).normalized(); nr = Vector((t.y, -t.x))
+        for d in sec: v.append((C[i].x + nr.x*d.x, y + d.y, C[i].y + nr.y*d.x))
+    K = len(sec)
+    for i in range(N):
+        for j in range(K-1): a, b = i*K+j, (i+1) % N*K+j; f.append((a, a+1, b+1, b))
+    o = mesh('portal', v, f, m); o.data.set_sharp_from_angle(angle=.8); return o
+
+# ---------- 3D text: HarfBuzz outlines (joined Arabic, right-to-left), merged and extruded ----------
+def shaped(s, font=None):
+    js = "const [,s,f]=process.argv;require('./src/text').shape(s,f?{font:f}:{}).then(r=>console.log(JSON.stringify(r)))"
+    return json.loads(subprocess.run(['node', '-e', js, s, font or ''], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+
+def merge(rings):
+    """Overlapping strokes and joined letters -> one clean shape, by the font's own fill rule (non-zero winding), piece by piece."""
+    from shapely import unary_union, polygonize, LineString
+    def winding(c):
+        w = 0
+        for r in rings:
+            for a, b in zip(r, r[1:] + r[:1]):
+                if (a.y > c.y) != (b.y > c.y) and c.x < (b.x-a.x)*(c.y-a.y)/(b.y-a.y)+a.x: w += 1 if b.y > a.y else -1
+        return w
+    faces = polygonize([unary_union([LineString(r + r[:1]) for r in rings])]).geoms
+    g = unary_union([f for f in faces if winding(f.representative_point())])
+    return g.buffer(1.5).buffer(-1.5, join_style='mitre').simplify(1)  # closes hairline gaps between joined letters
+
+def solid(shape, depth, bevel, seg=6):
+    """Watertight extrusion of a shapely shape in the xy plane. The rounded edge is a stack of true inset
+    outlines, so it stays clean on sharp corners and thin strokes where Blender's own bevels spike or lose faces."""
+    from mathutils.geometry import delaunay_2d_cdt
+    def loops(g): return [list(c.coords)[:-1] for q in getattr(g, 'geoms', [g]) if q.geom_type == 'Polygon' and q.area > 1e-7 for c in (q.exterior, *q.interiors)]
+    P, H, E = [], [], []
+    for i in range(seg + 1 if bevel else 1):
+        a = pi/2*i/seg; g = shape.buffer(-bevel*(1-cos(a)), join_style='mitre', mitre_limit=3).simplify(1e-5) if i else shape
+        for r in loops(g): n = len(P); P += [Vector(q) for q in r]; H += [depth + bevel*sin(a)]*len(r); E += [(n+q, n+(q+1) % len(r)) for q in range(len(r))]
+        if not i: rim = list(E)
+    V, _, F, src, *_ = delaunay_2d_cdt(P, E, [], 0, 1e-7)
+    from shapely import prepare, contains_xy
+    prepare(shape); at = {o: q for q, s in enumerate(src) for o in s}
+    wall = {frozenset((at[a], at[b])) for a, b in rim}; near = {}; seen = set(); keep = []
+    for q, f in enumerate(F):
+        for a, b in zip(f, f[1:] + f[:1]): near.setdefault(frozenset((a, b)), []).append(q)
+    size = lambda q: abs((V[F[q][1]]-V[F[q][0]]).cross(V[F[q][2]]-V[F[q][0]]))
+    for q0 in range(len(F)):  # regions bounded by the outline are inside or outside as a whole; ask their largest triangle
+        if q0 in seen: continue
+        seen.add(q0); reg = [q0]
+        for q in reg:
+            for a, b in zip(F[q], F[q][1:] + F[q][:1]):
+                if frozenset((a, b)) not in wall:
+                    for o in near[frozenset((a, b))]:
+                        if o not in seen: seen.add(o); reg.append(o)
+        c = sum((V[x] for x in F[max(reg, key=size)]), Vector((0, 0)))/3
+        if contains_xy(shape, c.x, c.y): keep += reg
+    F = [F[q] for q in keep]
+    z = [H[s[0]] if s else depth for s in src]; n = len(V)
+    v = [(*q, h) for q, h in zip(V, z)] + [(*q, -h) for q, h in zip(V, z)]
+    f = [tuple(q) for q in F] + [tuple(n+x for x in reversed(q)) for q in F]
+    ccw = {(q[i], q[(i+1) % len(q)]) for q in F for i in range(len(q))}
+    for a, b in rim:
+        a, b = at[a], at[b]
+        if a == b: continue
+        if (a, b) not in ccw: a, b = b, a
+        f.append((b, a, n+a, n+b))
+    count = {}
+    for q in f:
+        for i in range(len(q)): e = tuple(sorted((q[i], q[(i+1) % len(q)]))); count[e] = count.get(e, 0) + 1
+    if any(c != 2 for c in count.values()): raise RuntimeError('3D text has open edges')  # a letter with a missing face must never render
+    me = bpy.data.meshes.new('solid'); me.from_pydata(v, [], f); me.update(); return me
+
+def text3d(s, m, width, depth=.2, bevel=.04, per='letter', font=None, res=8):
+    """Bevelled solid text scaled to `width`, centred on x, baseline at 0, standing in the xz plane facing -y.
+    per: 'letter' | 'word' | 'all'. Arabic is never split below a word. Returns objects in reading order."""
+    from shapely import affinity
+    r = shaped(s, font); k = width / r['width']
+    if r['rtl'] and per == 'letter': per = 'word'
+    groups = {}
+    for i, g in enumerate(r['glyphs']): groups.setdefault(i if per == 'letter' else g['word'] if per == 'word' else 0, []).append(g)
+    out = []
+    for key in sorted(groups):
+        rings = []
+        for g in groups[key]:
+            cur = None
+            for c, *a in g['cmds']:
+                a = [Vector((a[q] + g['x'], a[q+1] + g['y'])) for q in range(0, len(a), 2)]
+                if c == 'M': rings.append([a[0]])
+                elif c == 'L': rings[-1].append(a[0])
+                elif c == 'Q': rings[-1] += [cur*(1-t)**2 + a[0]*2*t*(1-t) + a[1]*t*t for t in (q/res for q in range(1, res+1))]
+                elif c == 'C': rings[-1] += [cur*(1-t)**3 + a[0]*3*t*(1-t)**2 + a[1]*3*t*t*(1-t) + a[2]*t**3 for t in (q/res for q in range(1, res+1))]
+                if a: cur = a[-1]
+        shape = affinity.scale(merge(rings), k, k, origin=(0, 0))
+        me = solid(shape, depth, bevel); me.name = s
+        me.transform(Matrix.Rotation(pi/2, 4, 'X') @ Matrix.Translation((-width/2, 0, 0)))
+        me.materials.clear(); me.materials.append(m); me.shade_smooth(); me.set_sharp_from_angle(angle=.6)
+        out.append(add(me))
+    return out[::-1] if per == 'letter' and r['rtl'] else out
+
+# ---------- animation: functions of time, baked to linear keys so Cycles can blur them ----------
+clamp = lambda x: max(0., min(1., x))
+lerp = lambda a, b, k: a + (b - a) * k
+prog = lambda t, a, b: clamp((t - a) / (b - a))
+ease_in = lambda x: clamp(x) ** 3
+ease_out = lambda x: 1 - (1 - clamp(x)) ** 3
+smooth = lambda x: clamp(x) ** 2 * (3 - 2 * clamp(x))
+def back_out(x, s=1.7): x = clamp(x) - 1; return 1 + (s + 1) * x**3 + s * x**2
+
+def animate(idb, path, fn, f0, f1, fps=30):
+    """Key idb.path = fn(t) on every frame of [f0-1, f1+1]."""
+    fr = np.arange(f0 - 1, f1 + 2); Y = np.array([np.atleast_1d(np.asarray(fn(f / fps), float)) for f in fr])
+    ad = idb.animation_data_create()
+    if not ad.action: ad.action = bpy.data.actions.new('a')
+    for i in range(Y.shape[1]):
+        fc = ad.action.fcurve_ensure_for_datablock(idb, path, index=i); fc.keyframe_points.clear(); fc.keyframe_points.add(len(fr))
+        co = np.empty(len(fr)*2); co[::2] = fr; co[1::2] = Y[:, i]; fc.keyframe_points.foreach_set('co', co)
+        fc.keyframe_points.foreach_set('interpolation', [1]*len(fr)); fc.update()
+
+def animate_camera(cam, fn, f0, f1):
+    """fn(t) -> (location, target, roll, focus point, fstop)"""
+    cam.rotation_mode = 'QUATERNION'; memo = {}; last = [None]
+    def at(t):
+        if t not in memo:
+            L, T, roll, F, fs = fn(t); L, T, F = Vector(L), Vector(T), Vector(F)
+            q = (T - L).to_track_quat('-Z', 'Y') @ Matrix.Rotation(roll, 3, 'Z').to_quaternion()
+            if last[0] and last[0].dot(q) < 0: q.negate()
+            last[0] = q; memo[t] = (L, q, max(.05, (F - L).dot(q @ Vector((0, 0, -1)))), fs)
+        return memo[t]
+    animate(cam, 'location', lambda t: at(t)[0], f0, f1); animate(cam, 'rotation_quaternion', lambda t: at(t)[1], f0, f1)
+    animate(cam.data, 'dof.focus_distance', lambda t: at(t)[2], f0, f1); animate(cam.data, 'dof.aperture_fstop', lambda t: at(t)[3], f0, f1)
+
+def animate_glow(m, fn, f0, f1):
+    b = next(x for x in m.node_tree.nodes if x.type == 'BSDF_PRINCIPLED')
+    animate(m.node_tree, f'nodes["{b.name}"].inputs["Emission Strength"].default_value', fn, f0, f1)

@@ -11,6 +11,8 @@ Nothing below is committed to this repository; `npm run setup` downloads it.
 | sherpa-onnx-node | 1.13.8 | Apache-2.0 |
 | faster-whisper (checker only) | 1.2.1 | MIT |
 | Whisper "small" weights (checker only) | - | MIT |
+| Blender as a Python module, bpy (`--final` only) | 5.2.6 | GPL-3.0-or-later (scripts that import it, `cycles/` and `ideas/*.py`, stay MIT, which is GPL-compatible) |
+| shapely / numpy / pillow (`--final` only) | - | BSD-3-Clause / BSD-3-Clause / MIT-CMU |
 | ffmpeg (system) | - | LGPL/GPL, used as an external program |
 
 ## Fonts (google/fonts)

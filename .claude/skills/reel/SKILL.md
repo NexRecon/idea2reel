@@ -21,7 +21,8 @@ Only the style and quality stay the same between videos. For each idea:
 2. `npm run reel -- ideas/<name>.json --draft` (540x960). Fix spec errors it reports.
 3. `npm run look -- out/<name>.draft.mp4 build/<name>/timeline.json`, then open every `build/<name>/look/sheet-*.jpg` and look: cut-off or overlapping text, empty frames, hero missing, unreadable words.
 4. `npm run check -- out/<name>.draft.mp4` and `npm run compare` (cross-idea originality). Fix and repeat until both pass.
-5. Full render: `npm run reel -- ideas/<name>.json`, then `npm run check -- out/<name>.mp4`. Tell the user the path.
+5. Final quality (Blender Cycles, `--final`) only after step 4 passes, and only for ideas whose scenes all exist in `ideas/<name>.py`; the command says which are missing. Being converted: today only the water bottle opening (hook, name). Otherwise use the full render below.
+6. Full render: `npm run reel -- ideas/<name>.json`, then `npm run check -- out/<name>.mp4`. Tell the user the path.
 
 ## Script rhythm (2-7 words per sentence)
 hook -> big product name -> "It doesn't just X. It Y." (in the idea's own words) -> 3-4 short benefit demos -> a question to the viewer -> reveal -> "No A. No B. Just C." -> call to action. 30-45 s of speech in total.

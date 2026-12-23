@@ -28,6 +28,8 @@ Without Claude Code, render an existing spec:
 npm run reel -- ideas/water-bottle.json            # full video
 npm run reel -- ideas/water-bottle.json --draft    # fast 540x960 draft
 npm run check -- out/water-bottle.mp4              # technical checks
+npm run setup:final                                # once: Blender for final quality (about 1 GB)
+npm run reel -- ideas/water-bottle.json --final    # Blender Cycles; needs a passing draft, resumes if interrupted
 npm run compare                                    # ideas must not share content
 ```
 An NVIDIA GPU is used when available; without one it still works, slower.
