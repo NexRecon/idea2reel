@@ -8,8 +8,9 @@
     "reel": "node src/cli.js",
     "check": "node tools/check.js",
     "look": "node tools/look.js",
-    "test": "node src/text.js && node tools/test.js && node tools/quality.js && (test ! -x .venv-bpy/bin/python || .venv-bpy/bin/python cycles/selftest.py)",
+    "test": "node src/text.js && node tools/test.js && node tools/quality.js && node tools/music.js --test && (test ! -x .venv-bpy/bin/python || .venv-bpy/bin/python cycles/selftest.py)",
     "stills": "node src/cli.js --stills",
+    "music": "node tools/music.js",
     "parts": "node tools/parts.js",
     "compare": "node tools/compare.js"
   },

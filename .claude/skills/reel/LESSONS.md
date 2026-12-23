@@ -4,7 +4,8 @@ Add a line whenever a new kind of mistake is fixed. Prefer a check over a rule.
 
 | Mistake | Stopped by |
 |---|---|
-| Ideas shared sentences, heroes, scene order, look or music | `npm run compare` (text, hero, order, frames, key, tempo, instruments, copied scene code) |
+| Ideas shared sentences, heroes, scene order, look or music | `npm run compare` (text, hero, order, frames, copied scene code, and music: only the same key, tempo, instruments and rhythm together, or a nearly identical melody)
+| A rule against shared keys or tempos would have blocked good films once they ran out | `node tools/music.js --test`: 40 generated ideas, none blocked without a real reason |
 | Every video used the same fixed scenes | validator: scenes are free, unique functions; shot list and rejected ideas required |
 | Plain cuts, or a camera already at rest at the cut | `out` required and varied; check `joins` |
 | Joins that swing through an empty wall or black | check `joins`: 5 frames around each cut |

@@ -25,6 +25,7 @@ function texts(spec) {
 }
 
 const { isLegacy } = require('../src/spec');
+const { sameMusic, repeats, last3 } = require('./music');
 const film = (spec) => spec.versionOf || spec.name;
 const heroSig = (spec) => (spec.hero.parts || []).map((p) => [p.kind, ...[p.r, p.h, p.tube, ...(p.size || [])].filter((v) => v != null).map((v) => Math.round(v * 10))].join(':')).sort();
 function jaccard(a, b) {
@@ -75,10 +76,7 @@ function compare(files) {
     const sim = jaccard(A.sig, B.sig);
     if (sim >= 0.5) fails.push(`${pair}: hero shapes ${Math.round(sim * 100)}% identical`);
     if (!isLegacy(A.spec) || !isLegacy(B.spec)) {
-      const m = A.spec.music, k = B.spec.music;
-      if (m.root === k.root && m.mode === k.mode) fails.push(`${pair}: music in the same key (root ${m.root} ${m.mode})`);
-      if (Math.abs(m.bpm - k.bpm) < 3) fails.push(`${pair}: music at almost the same tempo (${m.bpm} / ${k.bpm})`);
-      if (m.lead && m.lead === k.lead && m.drums === k.drums) fails.push(`${pair}: same lead instrument and rhythm (${m.lead}, ${m.drums})`);
+      const music = sameMusic(A.spec, B.spec); if (music) fails.push(`${pair}: ${music}`);
       for (const [f, a] of functions(A.spec)) for (const [g, b] of functions(B.spec)) { const s = copied(a, b); if (s > 0.4) fails.push(`${pair}: scene code ${f}() is ${Math.round(s * 100)}% copied from ${g}(); shared parts belong in cycles/, scenes are new`); }
     }
     if (A.order === B.order) fails.push(`${pair}: same scene order (${A.order})`);
@@ -89,7 +87,9 @@ function compare(files) {
       if (close) fails.push(`${pair}: ${close} near-identical frame pairs (first ${ex})`);
     }
   }
-  return { ideas: ideas.map((x) => ({ name: x.spec.name, hero: x.spec.hero.object, order: x.order, video: x.video && path.relative(ROOT, x.video) })), fails };
+  // variety against the last 3 films is a wish: it is shown, it never fails
+  const notes = ideas.filter((x) => !isLegacy(x.spec)).flatMap((x) => repeats(x.spec, last3(x.spec, ideas.map((y) => y.spec))).map((n) => `${x.spec.name}: music repeats a recent film, change it if the mood allows. ${n}`));
+  return { notes, ideas: ideas.map((x) => ({ name: x.spec.name, hero: x.spec.hero.object, order: x.order, video: x.video && path.relative(ROOT, x.video) })), fails };
 }
 
 if (require.main === module) {
@@ -98,12 +98,13 @@ if (require.main === module) {
   const s = { name: 'zz-a', title: 'Zed', music: { bpm: 100, root: 1, mode: 'major' }, hero: { object: 'cube', parts: [{ kind: 'box', size: [1, 1, 1] }] }, beats: [{ scene: 'hook', chapter: 'Go', lines: [{ text: 'Hello there' }] }] };
   fs.writeFileSync(`${dir}/a.json`, JSON.stringify(s)); fs.writeFileSync(`${dir}/b.json`, JSON.stringify({ ...s, name: 'zz-b' }));
   const self = compare([`${dir}/a.json`, `${dir}/b.json`]).fails;
-  if (!(self.some((f) => /both show/.test(f)) && self.some((f) => /hero object/.test(f)) && self.some((f) => /scene order/.test(f)) && self.some((f) => /same key/.test(f)))) { console.error('compare self-check failed', self); process.exit(2); }
+  if (!(self.some((f) => /both show/.test(f)) && self.some((f) => /hero object/.test(f)) && self.some((f) => /scene order/.test(f)) && self.some((f) => /same music/.test(f)))) { console.error('compare self-check failed', self); process.exit(2); }
 
   const args = process.argv.slice(2);
   const files = args.length ? args : fs.readdirSync(path.join(ROOT, 'ideas')).filter((f) => f.endsWith('.json')).map((f) => path.join(ROOT, 'ideas', f));
   const r = compare(files);
   for (const x of r.ideas) console.log(`  ${x.name.padEnd(16)} hero: ${x.hero}\n  ${''.padEnd(16)} scenes: ${x.order}\n  ${''.padEnd(16)} video: ${x.video || '(not rendered)'}`);
+  r.notes.forEach((n) => console.log('NOTE  ' + n));
   if (r.fails.length) { r.fails.forEach((f) => console.log('FAIL  ' + f)); process.exit(1); }
   console.log(`PASS  ${r.ideas.length} ideas share no sentence, text, hero object, scene order or frame`);
 }

@@ -175,23 +175,33 @@ function sfx(type, buf, at, g, r, size = 1) {
 const DENSITY = { // scenes of the old ideas; new ones say `energy` in the spec
   hook: 1, name: 3, blocks: 2, assemble: 3, multiply: 3, timeline: 3, wireframe: 2, question: 1, wall: 2, reveal: 3, fall: 3, prompt: 1 };
 
+// The tune of an idea: chord roots and a 16-step pattern (semitones above the chord, null = rest). The idea's name is mixed into the
+// seed, so two authors who both pick seed 7 still get different melodies; another language of the same film keeps its tune.
+const nameSeed = (spec) => [...(spec.versionOf || spec.name || '')].reduce((h, c) => (Math.imul(h, 31) + c.charCodeAt(0)) >>> 0, 0);
+function tune(spec) {
+  const m = spec.music || {}, minor = (m.mode || 'minor') === 'minor', r = rng(m.lead ? ((m.seed || 7) * 2654435761 + nameSeed(spec)) >>> 0 : m.seed || 7);
+  if (m.lead) for (let i = 0; i < 8; i++) r(); // the first numbers of near seeds are alike
+  const progs = minor ? [[0, 8, 3, 10], [0, 5, 8, 7], [0, 3, 8, 10], [0, 10, 8, 7]] : [[0, 7, 9, 5], [0, 5, 7, 5], [0, 9, 5, 7]];
+  const prog = progs[Math.floor(r() * progs.length)], tones = minor ? [0, 3, 7, 12, 15, 19] : [0, 4, 7, 12, 16, 19];
+  const arp = m.lead ? Array.from({ length: 16 }, (_, i) => (i % 8 === 0 ? 0 : r() < 0.28 ? null : tones[Math.floor(r() * tones.length)]))
+    : [0, 7, 12, 7, 3, 7, 12, 15].map((x) => (minor ? x : x === 3 ? 4 : x === 15 ? 16 : x));
+  return { prog, arp, r };
+}
+// the notes of four bars as they are played, above the key note
+const melody = (spec) => { const { prog, arp } = tune(spec), n = arp.length; return Array.from({ length: 64 }, (_, i) => { const x = arp[(i % 16 + (n === 16 && Math.floor(i / 16) % 2 ? 5 : 0)) % n]; return x === null ? null : prog[Math.floor(i / 16)] + x; }); };
+
 function music(tl, spec) {
   R0 = rng((spec.music && spec.music.seed) || 7);
   const m = spec.music || {};
-  const bpm = m.bpm || 123, beat = 60 / bpm, r = rng(m.seed || 7);
+  const bpm = m.bpm || 123, beat = 60 / bpm, { prog, arp, r } = tune(spec);
   const root = 36 + ((m.root ?? 2) % 12); // bass octave
   const minor = (m.mode || 'minor') === 'minor';
-  const progs = minor ? [[0, 8, 3, 10], [0, 5, 8, 7], [0, 3, 8, 10], [0, 10, 8, 7]] : [[0, 7, 9, 5], [0, 5, 7, 5], [0, 9, 5, 7]];
-  const prog = progs[Math.floor(r() * progs.length)];
   const triad = (d) => (minor ? [0, 3, 7] : [0, 4, 7]).map((x) => x + d);
   const n = Math.ceil(tl.duration * SR);
   const L = new Float32Array(n), R = new Float32Array(n), drums = new Float32Array(n), bass = new Float32Array(n), lead = new Float32Array(n);
   const reveal = tl.beats.find((b) => b.reveal || b.scene === 'reveal');
   const densityAt = (t) => { let d = 1; for (const b of tl.beats) if (t >= b.t0) d = b.energy ?? DENSITY[b.scene] ?? 2; return d; };
   const bars = Math.ceil(tl.duration / (beat * 4));
-  const tones = minor ? [0, 3, 7, 12, 15, 19] : [0, 4, 7, 12, 16, 19];
-  const arp = m.lead ? Array.from({ length: 16 }, (_, i) => (i % 8 === 0 ? 0 : r() < 0.28 ? null : tones[Math.floor(r() * tones.length)])) // this idea's own melody pattern
-    : [0, 7, 12, 7, 3, 7, 12, 15].map((x) => (minor ? x : x === 3 ? 4 : x === 15 ? 16 : x));
   const kit = DRUMS[m.drums], line = BASS[m.bass], step = beat / 4;
   const octave = { bell: 48, marimba: 36, keys: 36, string: 24 }[m.lead] ?? 36, air = m.pad === 'air';
   for (let bar = 0; bar < bars; bar++) {
@@ -314,4 +324,4 @@ function measureLoudness(file) {
   return { I: parseFloat(sum.match(/I:\s+(-?[\d.]+) LUFS/)[1]), TP: parseFloat(sum.match(/Peak:\s+(-?[\d.]+|-inf) dBFS/)[1]) };
 }
 
-module.exports = { mixAudio, measureLoudness, music, sfx };
+module.exports = { mixAudio, measureLoudness, music, sfx, melody };

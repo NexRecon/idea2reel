@@ -13,7 +13,7 @@ You are the writer and director; the code renders, with no other AI service or k
 
 ## Steps
 1. **Visual idea (§1).** Write three, reject two, keep the strongest: message, hero, change, world. Prefer an idea in which the hero itself changes.
-2. **Script and shot list (§2, §3, §6, §9)** in `ideas/<name>.json` (format below). Language of the idea; Arabic written natively. Only facts from the user or an official source.
+2. **Script and shot list (§2, §3, §6, §9)** in `ideas/<name>.json` (format below). `npm run -s music` shows the music of the last 3 films: fit the mood of the idea first, then prefer what they did not use. Language of the idea; Arabic written natively. Only facts from the user or an official source.
 3. **Scenes** in `ideas/<name>.py`: one function per beat (format below). `npm run -s parts` lists every shared material, light, set, prop, motion and sound.
 4. **Stills (§4).** `npm run stills -- ideas/<name>.json`, open every sheet it names and read the report under it. Fix composition, light, detail and materials until each scene could be a poster and each report line is clean (55-80% width, 3+ materials, foreground, background, no sharp boxes). Look at a weak scene alone: `--stills 12.5,13.1`. Do not go on with a scene you would not show.
 5. **Draft (§3, §5, §6, §8).** `npm run reel -- ideas/<name>.json --draft`, then at once `npm run check -- out/<name>.draft.mp4`, `npm run compare`, and `npm run look -- out/<name>.draft.mp4 build/<name>/timeline.json`; open every sheet. Fix and repeat until all pass. Finished frames are reused, so only changed scenes render again.
