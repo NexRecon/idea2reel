@@ -23,6 +23,9 @@ function parseLine(line) {
 
 const norm = (w) => w.replace(/[\u064B-\u0652\u0670\u0640]/g, '').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase().replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
 
+// Same word with a different ending or a swallowed article: at least four letters shared at the start or the end.
+const near = (a, b) => a.length > 3 && b.length > 3 && (a.slice(0, 4) === b.slice(0, 4) || a.slice(-4) === b.slice(-4));
+
 // Refine word onsets of freshly synthesized lines with Whisper word timestamps on the clean voice
 // (one batched call). Unmatched words, or Whisper times far from the estimate, keep the estimate.
 function refineWithWhisper(items, lang, cacheDir) {
@@ -49,7 +52,8 @@ function refineWithWhisper(items, lang, cacheDir) {
     let j = 0;
     it.words.forEach((w, k) => {
       if (k === 0) return;
-      const q = a.findIndex((x, n) => n >= j && norm(x.w) === norm(w.text));
+      let q = a.findIndex((x, n) => n >= j && norm(x.w) === norm(w.text));
+      if (q < 0) q = a.findIndex((x, n) => n >= j && n < j + 2 && near(norm(x.w), norm(w.text))); // heard almost right: its time still counts
       if (q < 0) return;
       j = q + 1;
       const t = onsetAfterSilence(env, Math.max(0, Math.round((a[q].s - PAD) * 100)), Math.round((a[q].e - PAD) * 100), th) / 100;

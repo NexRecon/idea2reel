@@ -21,22 +21,22 @@ function draftProblem(specFile, work) {
   return bad.length ? `the draft fails: ${bad.join(', ')}` : null;
 }
 
-async function renderFinal({ spec, timeline, fps, work, video, samples = 32 }) {
+async function renderFinal({ spec, timeline, fps, work, video, samples = 32, scale = 100 }) {
   if (!fs.existsSync(PY)) throw new Error('final mode needs Blender: run `npm run setup:final` once');
   const idea = path.join(ROOT, 'ideas', `${spec.name}.py`);
   if (!fs.existsSync(idea)) throw new Error(`final mode needs ${path.relative(ROOT, idea)} (the detailed Blender models for this idea)`);
-  const dir = path.join(work, 'frames');
+  const dir = path.join(work, scale === 100 ? 'frames' : 'frames-draft');
   fs.mkdirSync(dir, { recursive: true });
   const job = path.join(dir, 'job.json');
   const { voice, ...tl } = timeline;
-  fs.writeFileSync(job, JSON.stringify({ spec, timeline: tl, fps, samples, scale: 100, dir, idea }));
+  fs.writeFileSync(job, JSON.stringify({ spec, timeline: tl, fps, samples, scale, dir, idea }));
   await new Promise((res, rej) => {
     const p = spawn(PY, [path.join(ROOT, 'cycles', 'render.py'), job], { stdio: ['ignore', 'pipe', 'inherit'] });
     p.stdout.on('data', (d) => String(d).split('\n').forEach((l) => { if (/^(frame|DONE|\w+: \d+ frames)/.test(l)) console.log('      ' + l); }));
     p.on('close', (c) => (c === 0 ? res() : rej(new Error('Blender render stopped; run the same command again to continue from the last saved frame'))));
   });
   const idx = JSON.parse(fs.readFileSync(path.join(dir, 'index.json')));
-  const rep = await render({ spec, timeline, W: 1080, H: 1920, fps, video, plates: idx.plates });
+  const rep = await render({ spec, timeline, W: 10.8 * scale, H: 19.2 * scale, fps, video, plates: idx.plates });
   const whoosh = timeline.beats.slice(1).map((b) => ({ t: b.t0 - 0.06, type: 'whoosh', gain: 1 }));
   return { ...rep, mode: `cycles (${idx.device})`, events: [...idx.events, ...whoosh].sort((a, b) => a.t - b.t), perFrame: idx.perFrame };
 }

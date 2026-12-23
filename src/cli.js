@@ -2,6 +2,7 @@
 // idea2reel: spec JSON (written by Claude from a one-sentence idea) -> out/<name>.mp4
 // usage: node src/cli.js ideas/<name>.json [--lang en|ar] [--draft | --final] [--stills 1.5,3,8.2] [--any-length]
 // --draft: fast 540x960 (Three.js). --final: Blender Cycles, only after the draft passed `npm run check`; resumes if interrupted.
+// --draft --blender: the draft from the real Blender scenes at low quality, for ideas whose scenes all exist there.
 // --excerpt 5: only the opening scenes, up to 5 s, as out/<name>.excerpt.mp4.
 const fs = require('fs');
 const path = require('path');
@@ -58,7 +59,7 @@ async function main() {
 
   console.log(`[2/4] render ${W}x${H} @ ${fps} fps`);
   const video = path.join(work, 'video.mp4');
-  const rep = a.final ? await renderFinal({ spec, timeline: tl, fps, work, video }) : await render({ spec, timeline: tl, W, H, fps, draft, video });
+  const rep = a.final || a.blender ? await renderFinal({ spec, timeline: tl, fps, work, video, ...(draft && { samples: 8, scale: 50 }) }) : await render({ spec, timeline: tl, W, H, fps, draft, video });
   fs.writeFileSync(path.join(work, 'render.json'), JSON.stringify(rep));
   console.log(`      ${rep.frames} frames in ${rep.seconds.toFixed(0)} s on ${rep.mode}`);
   if (rep.errors.length) console.log('      browser errors:', rep.errors.slice(0, 5));

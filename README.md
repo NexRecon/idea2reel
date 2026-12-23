@@ -27,6 +27,7 @@ Without Claude Code, render an existing spec:
 ```
 npm run reel -- ideas/water-bottle.json            # full video
 npm run reel -- ideas/water-bottle.json --draft    # fast 540x960 draft
+npm run reel -- ideas/saic.json --draft --blender   # draft from the real Blender scenes, low quality
 npm run check -- out/water-bottle.mp4              # technical checks
 npm run setup:final                                # once: Blender for final quality (about 1 GB)
 npm run reel -- ideas/water-bottle.json --final    # Blender Cycles; needs a passing draft, resumes if interrupted
@@ -36,47 +37,3 @@ An NVIDIA GPU is used when available; without one it still works, slower.
 Optional: set `ELEVENLABS_API_KEY` in your environment for an ElevenLabs voice.
 
 License: MIT. Fonts, models and libraries: see `THIRD_PARTY_LICENSES.md`.
-
----
-
-<div dir="rtl">
-
-# idea2reel
-
-اكتب فكرة، واحصل على فيديو ترويجي عمودي. كل شيء (المجسمات والنصوص والصوت والموسيقى) يُصنع بالكود على جهازك. مجاني ولا يحتاج إلى أي مفتاح.
-
-## التثبيت
-تحتاج إلى Node 22 أو أحدث، وffmpeg، وcurl، وpython3.
-</div>
-
-```
-sudo apt install -y nodejs ffmpeg curl python3 python3-venv
-npm run setup
-```
-
-<div dir="rtl">
-
-## الاستخدام
-داخل Claude Code في هذا المجلد اكتب:
-</div>
-
-```
-/reel تطبيق يساعد الطلاب على تنظيم وقت الدراسة
-```
-
-<div dir="rtl">
-
-سيكتب Claude ملف الفكرة، ثم يصنع الفيديو ويفحصه ويصلحه. ستجده في مجلد <code>out</code>.
-
-لصنع فيديو من ملف موجود دون Claude Code:
-</div>
-
-```
-npm run reel -- ideas/study-planner.json
-npm run check -- out/study-planner.mp4
-```
-
-<div dir="rtl">
-
-يعمل البرنامج على بطاقة NVIDIA إن وُجدت، ويعمل بدونها ببطء أكبر. الترخيص: MIT.
-</div>

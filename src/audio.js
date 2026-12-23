@@ -211,8 +211,9 @@ function mixAudio(tl, spec, events, workDir) {
   for (let i = 0; i < n; i++) {
     const duck = dbToGain(-11 * Math.min(1, env[i] / (vpk * 0.25)));
     const v = (voice[i] || 0) * vg;
-    L[i] = v + mus[0][i] * 0.22 * duck + fx[i] * 0.8;
-    Rr[i] = v + mus[1][i] * 0.22 * duck + fx[i] * 0.8;
+    const f = fx[i] * 0.8 * dbToGain(-14 * Math.min(1, env[i] / (vpk * 0.15))); // effects step back while someone speaks, or they hide word endings
+    L[i] = v + mus[0][i] * 0.22 * duck + f;
+    Rr[i] = v + mus[1][i] * 0.22 * duck + f;
   }
   const inter = new Float32Array(n * 2);
   for (let i = 0; i < n; i++) { inter[2 * i] = L[i]; inter[2 * i + 1] = Rr[i]; }

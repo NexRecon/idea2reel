@@ -199,8 +199,12 @@ def box(name, size, bev, m, coll=None, seg=3):
 
 def bake(o, bev, seg=3):
     b = o.modifiers.new('b', 'BEVEL'); b.width = bev; b.segments = seg; b.limit_method = 'ANGLE'
+    top = bpy.context.scene.collection; loose = o.name not in bpy.context.scene.objects
+    if loose: top.objects.link(o)  # Blender evaluates only objects in the scene: without this the bevel is silently skipped
     dg = bpy.context.evaluated_depsgraph_get(); dg.update()
     me = bpy.data.meshes.new_from_object(o.evaluated_get(dg)); o.modifiers.clear(); o.data = me
+    if loose: top.objects.unlink(o)
+    assert len(me.polygons) > 6, 'bevel was not applied'
     me.shade_smooth(); me.set_sharp_from_angle(angle=1.0)
 
 def scatter_mesh(name, items, m, coll=None, sub=2):

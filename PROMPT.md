@@ -97,7 +97,7 @@ You cannot hear. Judge sound by measurements and event times, and say so in the 
 
 ## The GitHub project
 - `.claude/skills/reel/SKILL.md` for the `/reel` command: how to turn an idea into a script, a hero object and scenes, then render, look at the frames and fix them before delivering
-- `CLAUDE.md`, a simple `README.md` in English and Arabic, an MIT `LICENSE`, and a list of third-party licenses (code, fonts and voice models)
+- `CLAUDE.md`, a simple `README.md` in English, an MIT `LICENSE`, and a list of third-party licenses (code, fonts and voice models)
 - One command to install, plus `npm run check`
 - `.gitignore` for models, renders, `.env` and `reference/`. The reference video belongs to its creator and must not be uploaded.
 - Make local git commits after each round that improves the result. Do not push to GitHub; I will do that.

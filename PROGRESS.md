@@ -182,9 +182,12 @@ CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, ab
 - Voice cache key includes `src/timeline.js`: editing it regenerates the voice (cost one caption word its timing; reverted).
 - Not finished: the last bottle clip (raised letters) was stopped at the change of plan.
 
-## Syrian AI Community reel (`ideas/saic.json`, `ideas/saic.py`): waiting for approval
-- Facts from syrianai.org: ten sessions and eight trainers belong to the AI Engineering Camp only, so the script says "في معسكرنا". The handle is the Instagram one. No call to apply.
-- Voice 39.4 s. Pausal endings (تِقْنِيَّةْ, not تِقْنِيَّةٌ) sound right to the recogniser; nobody has listened to them yet.
-- Three stills done (lone chair, connected community, ending with the official logo). Logo plane is parallel to the picture, so its proportions are exact.
-- Next, after approval: the other six scenes, the lines-into-ribbon reveal, a Three.js draft that shows chairs, checks, final render.
-- The project is now public at github.com/NexRecon/idea2reel (the user's request, replaces "do not push"). Logo, reference, voices and videos stay out.
+## Syrian AI Community reel (`ideas/saic.json`, `ideas/saic.py`)
+- Facts from syrianai.org: ten sessions and eight trainers belong to the AI Engineering Camp only, so the script says "in our camp". The handle is the Instagram one. No call to apply. Script and stills approved by the user.
+- All nine scenes exist in Blender. The draft is made from them (`--draft --blender`, 0.24 s per frame): the old Three.js scenes gave black and frozen frames that are not in this film.
+- Draft checks: frames pass, -14.1 LUFS / -1.5 dBTP, speech 87.0% (need 80), captions 40/40 within 0.15 s (mean 0.023), safe area 0, Arabic pass. Only the draft size fails, as expected.
+- Speech was 67%: sound effects were never lowered under the voice. Now they duck by 14 dB while someone speaks. Phrase endings are spelled the way they are pronounced at a pause.
+- Caption timing: near matches from the recogniser are now used (`near` in `src/timeline.js`). Three words of this voice take were still 0.2-0.35 s early and were set by hand to the onsets measured in the waveform. That fix lives in the local voice cache only, so a fresh machine makes a new take and must run the check again.
+- Kit bug fixed: bevels were silently skipped on objects in unlinked collections.
+- The logo is the official file, untouched, git-ignored; without it the name is shown as text.
+- The project is public at github.com/NexRecon/idea2reel (the user's request, replaces "do not push"). Logo, reference, voices and videos stay out.
