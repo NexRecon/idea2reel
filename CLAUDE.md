@@ -11,4 +11,4 @@ Idea -> 1080x1920 30-45 s promo video, rendered from code (Blender Cycles, capti
 - `src/tts.js`, `src/align.js` and `tools/asr.py` are the voice cache key: editing them makes new voices and moves every scene.
 - Everything on GitHub is written in English (Arabic only as spoken/displayed content and test data).
 - Never write API keys to files; never draw real brand logos (only exception: an official logo file the user supplies, used unchanged and git-ignored); `reference/` is private and git-ignored.
-- `PROGRESS.md` is the improvement log.
+- `PROGRESS.md` is the improvement log. `README.md` is English, `README.ar.md` is its Arabic version: change both. `docs/media/` holds the only published films (English voice only: the Arabic voice licence is unclear).

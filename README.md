@@ -1,24 +1,47 @@
 # idea2reel
 
-[English](#english) · [العربية](#العربية)
+**Type one sentence. Get a vertical promo video, with 3D scenes, voice, captions, music and sound, all made by code on your own machine.**
 
-## English
-
-Type one sentence, get a vertical promo video. The 3D, text, voice, music and sound effects are all made by code on your own machine.
+[العربية](README.ar.md)
 
 ```
 /reel a small bakery that bakes bread at dawn
 ```
 
+<table>
+<tr>
+<td align="center"><a href="docs/media/daybread.mp4"><img src="docs/media/daybread.gif" width="270" alt="Moving preview of the Daybread film: a moon over roofs, dough being cut, a loaf rising like the sun, the name on a shelf"></a><br><b>Daybread</b><br><a href="docs/media/daybread.mp4">Watch with sound (33 s)</a></td>
+<td align="center"><a href="docs/media/sun-loaf.mp4"><img src="docs/media/sun-loaf.gif" width="270" alt="Moving preview of the Sun Loaf film: dough by candlelight, a blade drawing a sun, a loaf over a wheat field, the loaf in its basket"></a><br><b>Sun Loaf</b><br><a href="docs/media/sun-loaf.mp4">Watch with sound (35 s)</a></td>
+</tr>
+</table>
+
+Both films came from the same sentence above, in two separate runs. Each run invents its own name, script, sets, colours and music. These are half-size drafts, shown as they came out.
+
+## What it does
+
+```mermaid
+flowchart LR
+  A["Your sentence"] --> B["Script, shot list<br>and 3D scenes<br>(Claude Code)"]
+  B --> C["Voice and<br>word timings"]
+  C --> D["Blender Cycles<br>renders the scenes"]
+  D --> E["Captions, music,<br>sound effects"]
+  E --> F["Automatic checks<br>and a separate reviewer"]
+  F -- "fix" --> B
+  F --> G["out/name.mp4"]
+```
+
+1. **Idea.** Claude Code invents a visual idea and writes the script, the shot list and the 3D scenes. No scene is copied from another idea.
+2. **Voice first.** An offline voice speaks the script. Every movement and caption follows the spoken words.
+3. **Picture and sound.** Blender Cycles renders the scenes. Music and sound effects are generated and mixed.
+4. **Review.** Automatic checks measure the result, and a separate agent scores it.
+
 The result is `out/<name>.mp4`: 1080x1920, 30 fps, 30-45 seconds, H.264 + AAC, in English or Arabic.
 
-### What it does
-1. Claude Code invents a visual idea and writes the script, the shot list and the 3D scenes for your sentence. No scene is copied from another idea.
-2. An offline voice speaks the script. Every movement and caption follows the spoken words.
-3. Blender Cycles renders the scenes. Music and sounds are generated and mixed.
-4. Automatic checks measure the result, and a separate agent scores it.
+### One film, scene by scene
 
-### Requirements
+![The twelve scenes of the Daybread film](docs/media/daybread-scenes.jpg)
+
+## Requirements
 - Linux. Tested on Ubuntu 26.04 only; macOS and Windows are not tested.
 - Node.js 22 or newer with npm, git, ffmpeg, curl, bzip2, Python 3 with venv.
 - [uv](https://docs.astral.sh/uv/), or Python 3.13. Blender needs exactly 3.13.
@@ -26,7 +49,7 @@ The result is `out/<name>.mp4`: 1080x1920, 30 fps, 30-45 seconds, H.264 + AAC, i
 - An NVIDIA graphics card is strongly recommended. Without one it works, but much slower.
 - [Claude Code](https://claude.com/claude-code) for the `/reel` command. It needs a Claude account and uses your plan or API credit. The rest needs no account and no API key.
 
-### Install
+## Install
 ```
 sudo apt install -y git nodejs npm ffmpeg curl bzip2 python3 python3-venv
 curl -LsSf https://astral.sh/uv/install.sh | sh
@@ -45,9 +68,9 @@ Try one picture from the included example, without Claude Code:
 ```
 npm run reel -- ideas/dawn-bakery.json --stills 20
 ```
-It is saved as `build/dawn-bakery/stills/sheet-0.jpg`.
+It is saved as `build/dawn-bakery/stills/sheet-0.jpg` and shows the sunrise scene (row 2, picture 2 above).
 
-### Use /reel
+## Use /reel
 Open Claude Code in this folder and type:
 ```
 /reel an app that turns old photos into short stories
@@ -55,7 +78,7 @@ Open Claude Code in this folder and type:
 ```
 Add `--draft` to stop at a draft, or `--lang en` / `--lang ar` to choose the language. Claude writes `ideas/<name>.json` (script and shot list) and `ideas/<name>.py` (3D scenes), then renders, checks and fixes them.
 
-### Draft and final
+## Draft and final
 | | Draft | Final |
 |---|---|---|
 | Command | `npm run reel -- ideas/<name>.json --draft` | `npm run reel -- ideas/<name>.json` |
@@ -70,7 +93,7 @@ npm run check -- out/<name>.draft.mp4        # technical and quality checks
 npm run compare                              # ideas must not share content
 ```
 
-### Expected times
+## Expected times
 Measured on a laptop with an NVIDIA RTX 5050 (8 GB) and an Intel i7-14650HX:
 
 | Step | Time |
@@ -82,8 +105,8 @@ Measured on a laptop with an NVIDIA RTX 5050 (8 GB) and an Intel i7-14650HX:
 
 Without a graphics card, expect many hours for a final. That is an estimate from single frames; a full video was never rendered that way.
 
-### Latest scores
-Test idea: "a small bakery that bakes bread at dawn", made in a fresh session with only the `/reel` command. A separate agent scored each draft from 0 to 10. Our own minimum is 8.
+## Latest scores
+Test idea: "a small bakery that bakes bread at dawn", made in a fresh session with only the `/reel` command. A separate agent scored each draft from 0 to 10. Our own minimum is 8. Round 1 is the Sun Loaf film above, round 2 is Daybread.
 
 | Item | Round 1 | Round 2 |
 |---|---|---|
@@ -98,7 +121,7 @@ Test idea: "a small bakery that bakes bread at dawn", made in a fresh session wi
 
 Both drafts passed every automatic check, yet **five of the seven items are still below our minimum**. Passing the checks does not mean studio quality. The scores come from an AI agent, not from people, and only drafts were scored.
 
-### Known limits
+## Known limits
 - Objects can pass through each other; no check looks for that yet.
 - Organic things such as bread and dough can look modelled rather than real, and flames look alike.
 - The soft shade behind captions and corner labels can be visible on bright, smooth pictures.
@@ -108,133 +131,8 @@ Both drafts passed every automatic check, yet **five of the seven items are stil
 - The Arabic voice is **not cleared for commercial use**. See [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
 - `ideas/photo-stories`, `study-planner` and `water-bottle` are older examples made before the current quality standard.
 
-### Optional
+## Optional
 Set `ELEVENLABS_API_KEY` in your environment to use an ElevenLabs voice. Never write the key into a file.
 
-### License
+## License
 The code is MIT, see [LICENSE](LICENSE). Blender, fonts, voices and libraries have their own licences: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md). The quality standard is in [.claude/skills/reel/QUALITY.md](.claude/skills/reel/QUALITY.md).
-
----
-
-<div dir="rtl">
-
-## العربية
-
-اكتب جملة واحدة واحصل على فيديو ترويجي عمودي. المشاهد ثلاثية الأبعاد والنصوص والصوت والموسيقى والمؤثرات تُصنع كلها بالكود على جهازك.
-
-</div>
-
-```
-/reel تطبيق يساعد الطلاب على تنظيم وقت الدراسة
-```
-
-<div dir="rtl">
-
-النتيجة ملف `out/<name>.mp4` بمقاس 1080x1920 وبسرعة 30 إطارًا في الثانية ومدة 30 إلى 45 ثانية، بالعربية أو الإنجليزية.
-
-### ماذا يفعل
-1. يبتكر Claude Code فكرة بصرية لجملتك، ويكتب النص وقائمة اللقطات والمشاهد ثلاثية الأبعاد. لا يُنسخ أي مشهد من فكرة أخرى.
-2. يقرأ النصَّ صوتٌ يعمل دون إنترنت، وتتبع كل حركة وكل كلمة على الشاشة الكلام المنطوق.
-3. يرسم Blender Cycles المشاهد، وتُولَّد الموسيقى والمؤثرات وتُمزج.
-4. تقيس فحوص آلية النتيجة، ثم يقيّمها وكيل مستقل.
-
-### المتطلبات
-- نظام Linux. جُرّب على Ubuntu 26.04 فقط، ولم يُجرَّب على macOS أو Windows.
-- ‏Node.js 22 أو أحدث مع npm، وgit وffmpeg وcurl وbzip2 وPython 3 مع venv.
-- ‏[uv](https://docs.astral.sh/uv/) أو Python 3.13، لأن Blender يحتاج الإصدار 3.13 تحديدًا.
-- نحو 5 غيغابايت من المساحة الحرة.
-- يُنصح بشدة ببطاقة رسوم NVIDIA. يعمل المشروع من دونها، لكن ببطء شديد.
-- ‏[Claude Code](https://claude.com/claude-code) لاستخدام الأمر `/reel`، ويحتاج حساب Claude ويستهلك من اشتراكك أو رصيدك. أما الباقي فلا يحتاج حسابًا ولا مفتاح API.
-
-### التثبيت
-
-</div>
-
-```
-sudo apt install -y git nodejs npm ffmpeg curl bzip2 python3 python3-venv
-curl -LsSf https://astral.sh/uv/install.sh | sh
-git clone https://github.com/NexRecon/idea2reel.git
-cd idea2reel
-npm run setup
-npm run setup:final
-npm test
-```
-
-<div dir="rtl">
-
-- ينزّل `setup` الحزم وChromium والخطوط ونموذجي صوت وأداة التعرف على الكلام.
-- ينزّل `setup:final` برنامج Blender للمشاهد ثلاثية الأبعاد.
-- إذا لم يُعثر على `uv` بعد تثبيته، فافتح نافذة طرفية جديدة.
-- إذا لم يعمل Chromium، فنفّذ `sudo npx playwright-core install-deps chromium`.
-
-جرّب صورة واحدة من المثال المرفق، دون Claude Code:
-
-</div>
-
-```
-npm run reel -- ideas/dawn-bakery.json --stills 20
-```
-
-<div dir="rtl">
-
-تُحفظ الصورة في `build/dawn-bakery/stills/sheet-0.jpg`.
-
-### استخدام ‎/reel
-افتح Claude Code داخل مجلد المشروع واكتب `/reel` ثم فكرتك. أضف `--draft` للتوقف عند المسودة، أو `--lang ar` و`--lang en` لاختيار اللغة. يكتب Claude الملف `ideas/<name>.json` للنص واللقطات، والملف `ideas/<name>.py` للمشاهد، ثم يرسمها ويفحصها ويصلحها.
-
-### المسودة والنسخة النهائية
-
-| | المسودة | النهائية |
-|---|---|---|
-| الأمر | `npm run reel -- ideas/<name>.json --draft` | `npm run reel -- ideas/<name>.json` |
-| المقاس | ‏540x960 مع بعض التحبب | ‏1080x1920 |
-| الملف | `out/<name>.draft.mp4` | `out/<name>.mp4` |
-| الشرط | لا شيء | لا تبدأ إلا بعد نجاح فحص مسودة النسخة نفسها |
-
-تستخدم النسختان مشاهد Blender نفسها. تُحفظ الإطارات المنجزة، فيُستكمل الرسم إذا توقف، ولا يُعاد إلا رسم المشاهد التي تغيرت.
-
-### الأوقات المتوقعة
-قيست على حاسوب محمول ببطاقة NVIDIA RTX 5050 (‏8 غيغابايت) ومعالج Intel i7-14650HX:
-
-| الخطوة | الوقت |
-|---|---|
-| صورتان لكل مشهد | نحو 30 ثانية |
-| مسودة فيديو مدته 33 ثانية | نحو 5 دقائق |
-| النسخة النهائية لفيديو مدته 32 ثانية | نحو 35 دقيقة |
-| ‏`/reel` مع `--draft` من الجملة إلى مسودة مفحوصة | نحو 50 دقيقة، وكلفت تجربتان 9 و11 دولارًا بأسعار API المعلنة |
-
-من دون بطاقة رسوم توقّع ساعات طويلة للنسخة النهائية. هذا تقدير من إطارات مفردة، ولم يُرسم فيديو كامل بهذه الطريقة.
-
-### آخر التقييمات
-فكرة الاختبار: «مخبز صغير يخبز الخبز عند الفجر»، في جلسة جديدة وبالأمر `/reel` وحده. قيّم وكيل مستقل كل مسودة من 0 إلى 10، والحد الأدنى الذي وضعناه هو 8.
-
-| البند | الجولة 1 | الجولة 2 |
-|---|---|---|
-| العنصر الرئيسي والفكرة | 8.5 | 8.5 |
-| التفاصيل والمواد والإضاءة | 7 | 7 |
-| الحركة والوزن | 7 | 7 |
-| الانتقالات | 7.5 | 7.5 |
-| التكوين | 7 | 7.5 |
-| النصوص على الشاشة | 7 | 7 |
-| مواضع المؤثرات (بالقياس) | 7.5 | 8 |
-| **المتوسط** | **7.4** | **7.5** |
-
-اجتازت المسودتان كل الفحوص الآلية، ومع ذلك **ما زالت خمسة بنود من سبعة تحت الحد الأدنى**. اجتياز الفحوص لا يعني جودة الاستوديو. التقييم من وكيل ذكاء اصطناعي لا من أشخاص، وشمل المسودات فقط.
-
-### حدود معروفة
-- قد تتداخل الأجسام بعضها في بعض، ولا يوجد فحص لذلك بعد.
-- قد تبدو الأشياء العضوية كالخبز والعجين مصنوعة لا حقيقية، وتتشابه ألسنة اللهب.
-- قد يظهر الظل الخفيف خلف النصوص على الصور الفاتحة الملساء.
-- بعض الحركات أسرع من الكلمات التي تصفها.
-- لا أحد يستمع أثناء الإنتاج، فالصوت يُقيَّم بالقياس فقط. استمع إلى الفيديو مرة قبل نشره.
-- يبتكر Claude الأسماء. تأكد من أن الاسم غير مستخدم قبل اعتماده.
-- الصوت العربي **غير مؤكد الترخيص للاستخدام التجاري**. راجع [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-- الأمثلة `photo-stories` و`study-planner` و`water-bottle` أقدم من معيار الجودة الحالي.
-
-### اختياري
-لاستخدام صوت من ElevenLabs، ضع المفتاح في متغير البيئة `ELEVENLABS_API_KEY`. لا تكتب المفتاح في أي ملف.
-
-### الترخيص
-الكود برخصة MIT، انظر [LICENSE](LICENSE). ولكل من Blender والخطوط والأصوات والمكتبات رخصته الخاصة: [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
-
-</div>
