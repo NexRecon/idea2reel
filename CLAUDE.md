@@ -9,5 +9,5 @@ Idea -> 1080x1920 30-45 s promo video, rendered from code (Three.js in headless 
 - Two modes: `--draft` (Three.js, 540x960: timing and motion) and `--final` (Blender Cycles: `src/final.js` -> `cycles/render.py`, models per idea in `ideas/<name>.py`). Final refuses to start until `npm run check` passed on that spec's draft (only the draft's size may fail). Every frame is saved in `build/<name>/frames/`; the same command resumes. `--excerpt 5` renders only the opening.
 - Cycles stills: `.venv-bpy/bin/python cycles/still.py <spec> build/<name>/timeline.json 50 32 <frames>`; flicker: `cycles/noise.py`.
 - `src/timeline.js`, `src/tts.js` and `tools/asr.py` are part of the voice cache key: editing them regenerates every voice line and shifts timing.
-- Never write API keys to files; never draw real brand logos; `reference/` is private and git-ignored.
+- Never write API keys to files; never draw real brand logos (only exception: the official SAIC logo file in `ideas/saic.py`, used unchanged, git-ignored); `reference/` is private and git-ignored.
 - `PROGRESS.md` is the improvement log.

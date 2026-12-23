@@ -181,3 +181,10 @@ CPU only (hero, 540x960, 64 samples): 17.2 s, so roughly 70 s per full frame, ab
 - Flicker (consecutive frames against 256-sample references): mean 1.1-1.8 of 255 levels, worst 11-18 on wet drops.
 - Voice cache key includes `src/timeline.js`: editing it regenerates the voice (cost one caption word its timing; reverted).
 - Not finished: the last bottle clip (raised letters) was stopped at the change of plan.
+
+## Syrian AI Community reel (`ideas/saic.json`, `ideas/saic.py`): waiting for approval
+- Facts from syrianai.org: ten sessions and eight trainers belong to the AI Engineering Camp only, so the script says "في معسكرنا". The handle is the Instagram one. No call to apply.
+- Voice 39.4 s. Pausal endings (تِقْنِيَّةْ, not تِقْنِيَّةٌ) sound right to the recogniser; nobody has listened to them yet.
+- Three stills done (lone chair, connected community, ending with the official logo). Logo plane is parallel to the picture, so its proportions are exact.
+- Next, after approval: the other six scenes, the lines-into-ribbon reveal, a Three.js draft that shows chairs, checks, final render.
+- The project is now public at github.com/NexRecon/idea2reel (the user's request, replaces "do not push"). Logo, reference, voices and videos stay out.

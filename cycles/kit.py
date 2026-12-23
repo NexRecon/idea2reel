@@ -135,6 +135,18 @@ def thin():
 
 def far_water(): return mat('farwater', '#4AA6F0', .05, coat=1, emit=.28)
 
+def wood(name, a, b, rough=.32):
+    """Oiled wood: long grain with darker rings."""
+    if name in MATS: return MATS[name]
+    m = mat(name, a, rough, coat=.35, bump=.12, bscale=9, rvar=.08, stretch=(.35, 5, 5)); n, l = m.node_tree.nodes, m.node_tree.links
+    tc, mp, no, r = (n.new('ShaderNode' + x) for x in ('TexCoord', 'Mapping', 'TexNoise', 'ValToRGB'))
+    mp.inputs['Scale'].default_value = (.5, 7, 7); no.inputs['Scale'].default_value = 2.2; no.inputs['Detail'].default_value = 8; no.inputs['Distortion'].default_value = .6
+    e = r.color_ramp.elements; e[0].position, e[1].position = .36, .66; e[0].color, e[1].color = rgb(b), rgb(a)
+    l.new(tc.outputs['Object'], mp.inputs[0]); l.new(mp.outputs[0], no.inputs['Vector']); l.new(no.outputs[0], r.inputs[0])
+    l.new(r.outputs[0], next(x for x in n if x.type == 'BSDF_PRINCIPLED').inputs['Base Color']); return m
+
+def brass(): return mat('brass', '#E3A552', .2, 1, rvar=.08, bscale=20)
+
 def water(): return mat('water', '#BFE9FF', 0, trans=1, ior=1.33)
 def clear(): return mat('clear', '#F4FCFF', 0, trans=1, ior=1.48)
 
